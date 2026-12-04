@@ -1,0 +1,14 @@
+# Worker do Open Finance do Life OS (Cloudflare Workers)
+# Publicado automaticamente pelo Workers Builds a cada push na branch main.
+# Nada aqui é segredo. O PLUGGY_CLIENT_SECRET fica SÓ na Cloudflare (Configurações → Variáveis → Secret).
+name = "life-os"
+main = "worker/src/index.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+[vars]
+FIREBASE_PROJECT_ID = "COLE_AQUI_O_PROJECT_ID"        # ex.: life-os-sofia
+ALLOWED_EMAIL = "sofiaprojetos20@gmail.com"
+ALLOWED_ORIGIN = "https://sofiamiranda08.github.io"
+PLUGGY_CLIENT_ID = "COLE_AQUI_O_CLIENT_ID"
+PLUGGY_ITEM_ID = "COLE_AQUI_O_ITEM_ID"
