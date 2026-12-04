@@ -1,0 +1,4 @@
+*backup*.json
+*.csv
+.wrangler/
+.dev.vars
