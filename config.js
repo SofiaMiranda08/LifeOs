@@ -3,12 +3,12 @@
 window.LIFEOS_CONFIG = {
   // Firebase → Configurações do projeto → Seus apps → App da Web → firebaseConfig
   firebase: {
-    apiKey: 'COLE_AQUI',
-    authDomain: 'COLE_AQUI.firebaseapp.com',
-    projectId: 'COLE_AQUI',
-    storageBucket: 'COLE_AQUI.appspot.com',
-    messagingSenderId: 'COLE_AQUI',
-    appId: 'COLE_AQUI'
+    apiKey: 'AIzaSyAfGhQlb3L4tag63COrTXpPulH8xB06T0c',
+    authDomain: 'life-os-sofia.firebaseapp.com',
+    projectId: 'life-os-sofia',
+    storageBucket: 'life-os-sofia.firebasestorage.app',
+    messagingSenderId: '244785595599',
+    appId: '1:244785595599:web:e076216111d28cfb1823ba'
   },
   // único e-mail que pode entrar
   allowedEmail: 'sofiaprojetos20@gmail.com',

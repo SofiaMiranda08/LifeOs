@@ -7,7 +7,7 @@ compatibility_date = "2026-11-01"
 workers_dev = true
 
 [vars]
-FIREBASE_PROJECT_ID = "COLE_AQUI_O_PROJECT_ID"        # ex.: life-os-sofia
+FIREBASE_PROJECT_ID = "life-os-sofia"        # ex.: life-os-sofia
 ALLOWED_EMAIL = "sofiaprojetos20@gmail.com"
 ALLOWED_ORIGIN = "https://sofiamiranda08.github.io"
 PLUGGY_CLIENT_ID = "COLE_AQUI_O_CLIENT_ID"
