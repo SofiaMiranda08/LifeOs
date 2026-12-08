@@ -145,7 +145,7 @@ async function syncPluggy(env, from) {
       transactions.push(normalize(t, acc));
     }
   }
-  transactions.sort((a, b) => b.date.localeCompare(a.date));
+  transactions.sort((a, b) => b.date.localeCompare(a.date) || String(b.time).localeCompare(String(a.time)));
 
   return {
     item: {
@@ -157,7 +157,8 @@ async function syncPluggy(env, from) {
       connector: item.connector ? { name: item.connector.name, imageUrl: item.connector.imageUrl || null, primaryColor: item.connector.primaryColor || null } : null
     },
     accounts: bankAccs.map(a => ({ id: a.id, name: a.name, number: a.number, subtype: a.subtype, balance: a.balance, currencyCode: a.currencyCode })),
-    cards: cards.map(c => ({ id: c.id, name: c.name, number: c.number, balance: c.balance, limit: c.creditData ? c.creditData.creditLimit : null, available: c.creditData ? c.creditData.availableCreditLimit : null, dueDate: c.creditData ? c.creditData.balanceDueDate : null })),
+    // cartão com limite 0 (cartão de débito virtual) fica de fora
+    cards: cards.filter(c => !(c.creditData && Number(c.creditData.creditLimit) === 0)).map(c => ({ id: c.id, name: c.name, number: c.number, balance: c.balance, limit: c.creditData ? c.creditData.creditLimit : null, available: c.creditData ? c.creditData.availableCreditLimit : null, dueDate: c.creditData ? c.creditData.balanceDueDate : null })),
     investments,
     from,
     transactions
@@ -187,6 +188,21 @@ function localDate(iso) {
   const g = t => p.find(x => x.type === t).value;
   return `${g('year')}-${g('month')}-${g('day')}`;
 }
+// hora local (HH:MM). Vazio quando o banco manda só a data (meia-noite).
+function localTime(iso) {
+  const s = String(iso || '');
+  if (!/T\d{2}:\d{2}/.test(s) || /T00:00:00(\.000)?Z$/.test(s)) return '';
+  const d = new Date(s); if (isNaN(d)) return '';
+  const hm = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(d);
+  return hm === '00:00' ? '' : hm;
+}
+// 'CPF' | 'CNPJ' | '' (o número em si nunca sai do Worker)
+function docType(o) {
+  const d = o && o.documentNumber; if (!d) return '';
+  const ty = String(d.type || '').toUpperCase(); if (ty === 'CPF' || ty === 'CNPJ') return ty;
+  const n = String(d.value || '').replace(/\D/g, '');
+  return n.length === 11 ? 'CPF' : n.length === 14 ? 'CNPJ' : '';
+}
 function cleanName(s) {
   return String(s || '')
     .replace(/^\s*(pix|transfer[eê]ncia|ted|doc)\s*(enviad[oa]|recebid[oa]|realizad[oa])?\s*[-–:]?\s*/i, '')
@@ -204,9 +220,11 @@ function normalize(t, acc) {
   else hist = v < 0 ? 'Saída' : 'Entrada';
   const pd = t.paymentData || {};
   const other = v < 0 ? pd.receiver : pd.payer;
-  let name = (other && (other.name || (other.documentNumber && other.documentNumber.value))) || (t.merchant && (t.merchant.businessName || t.merchant.name)) || cleanName(desc) || desc;
+  const merchant = (t.merchant && (t.merchant.name || t.merchant.businessName)) || '';
+  // nunca usa o número do CPF/CNPJ como nome
+  let name = (other && other.name) || merchant || cleanName(desc) || desc;
   name = String(name).trim();
-  return { h: 'p' + t.id, date: localDate(t.date), hist, name, desc, v: Math.round(v * 100) / 100, cat: t.category || null, acc: acc.id };
+  return { h: 'p' + t.id, date: localDate(t.date), time: localTime(t.date), hist, name, desc, v: Math.round(v * 100) / 100, cat: t.category || null, acc: acc.id, doc: docType(other), merchant: String(merchant).trim(), raw: String(t.description || '') };
 }
 
 function daysAgo(n) {
