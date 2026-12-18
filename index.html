@@ -864,7 +864,7 @@ function pct(a,b){return b>0?Math.max(0,Math.min(100,Math.round(a/b*100))):0;}
 
 // ================= armazenamento (Firebase: login Google + Firestore com cache offline) =================
 // Caminho dos dados: users/{uid}/{coleção}/{id}
-const APP_VERSION=11;
+const APP_VERSION=12;
 let fbAuth=null,fdb=null,user=null,unsubs=[],loginErr='';
 const sync={server:{},pending:{},online:navigator.onLine};
 function CFG(){return window.LIFEOS_CONFIG||{};}
@@ -1146,10 +1146,12 @@ function ofAuto(t,doc,writes,months){
 }
 // coloca transações novas nos meses, sem duplicar (hash h + impressão digital f)
 async function ofIngest(txs){
-  const months={},writes=[];
+  const months={},writes=[],nf={};
+  // duas compras iguais no mesmo dia (mesmo valor e lugar) são duas compras: a 2ª ganha a marca #2, a 3ª #3...
   (txs||[]).filter(t=>t&&t.h&&t.date&&t.v).sort(batchOrder).forEach(t=>{const k=ym(t.date);if(!months[k])months[k]=ofMonth(k);const d=months[k];
+    const f0=fpOf(t);nf[f0]=(nf[f0]||0)+1;const f=nf[f0]===1?f0:f0+'#'+nf[f0];
     const ex=d.tx.find(x=>x.h===t.h);if(ex){Object.assign(ex,txExtra(t,ex));return;} // já estava: só completa hora e nome
-    const f=fpOf(t);if(d.fp[f]&&d.fp[f]!==t.h)return; // mesmo lançamento vindo de outra fonte (CSV × Pluggy)
+    if(d.fp[f]&&d.fp[f]!==t.h)return; // mesmo lançamento vindo de outra fonte (CSV × Pluggy)
     d.fp[f]=t.h;d.tx.push(txRec(t));ofAuto(t,d,writes,months);});
   Object.entries(months).forEach(([k,d])=>writes.push(['ofmes',k,d]));
   await bulkSave(writes);
@@ -1313,10 +1315,10 @@ function parseCSV(text){
   const H=split(lines[hi]).map(h=>nameKey(h));
   const iD=H.findIndex(h=>h.startsWith('data')),iV=H.findIndex(h=>h.startsWith('valor')),iDesc=H.map((h,i)=>/hist|descri|lancamento|estabelecimento/.test(h)&&i!==iD&&i!==iV?i:-1).filter(i=>i>=0);
   const out=[],cnt={};
-  lines.slice(hi+1).forEach(l=>{const c=split(l);const dm=/(\d{2})\/(\d{2})\/(\d{4})/.exec(c[iD]||'');const v=parseBRL(c[iV]);if(!dm||!isFinite(v)||!v)return;
+  lines.slice(hi+1).forEach(l=>{const c=split(l);const dd=c[iD]||'';const m1=/(\d{2})\/(\d{2})\/(\d{4}|\d{2})\b/.exec(dd),m2=/(\d{4})-(\d{2})-(\d{2})/.exec(dd);const dm=m1?[0,m1[1],m1[2],m1[3].length===2?'20'+m1[3]:m1[3]]:m2?[0,m2[3],m2[2],m2[1]]:null;const v=parseBRL(c[iV]);if(!dm||!isFinite(v)||!v)return;
     const date=`${dm[3]}-${dm[2]}-${dm[1]}`;const desc=iDesc.map(i=>c[i]).filter(Boolean).join(' · ');
     const hist=/aplica/i.test(desc)?'Aplicação':/resgate/i.test(desc)?'Resgate':/pix/i.test(desc)?(v<0?'Pix enviado':'Pix recebido'):(v<0?'Saída':'Entrada');
-    const name=(desc.split(' · ').pop()||desc).replace(/^\s*(pix|transfer[eê]ncia)\s*(enviad[oa]|recebid[oa])?\s*[-–:]?\s*/i,'').trim()||desc;
+    const name=((desc.split(' · ').pop()||desc).replace(/^\s*(compra no d[eé]bito( via nupay)?|pagamento de boleto efetuado|transfer[eê]ncia (enviada|recebida)( pelo pix)?|pix (enviado|recebido)|pix|transfer[eê]ncia)\s*(enviad[oa]|recebid[oa])?\s*[-–:]?\s*/i,'').split(/\s[-–]\s/)[0].trim())||desc;
     const base=`${date}|${v}|${desc}`;cnt[base]=(cnt[base]||0)+1;
     out.push({h:'c'+hashStr(base+'|'+cnt[base]),date,hist,name,desc,v:Math.round(v*100)/100});});
   return out;
