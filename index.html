@@ -736,6 +736,27 @@ button.fmini:hover{filter:brightness(.98)}
   .subnav{margin-top:-4px;margin-left:-16px;margin-right:-16px;padding:0 10px}
   .ofmini .fk .meta{display:none}
 }
+/* ===== Repaginação, etapa 4 (versão 11): demais páginas ===== */
+/* ícones coloridos nos títulos dos cartões saem: o título já diz o que é */
+.card-h .hb{display:none}
+.headwrap{display:flex;flex-direction:column}
+.gdhero{gap:8px}
+.fminis .fmini{text-align:left;align-items:flex-start}
+.invlist>li{gap:8px}
+@media (max-width:860px){
+  .headwrap .subnav{order:-1;margin-top:-6px;margin-bottom:12px}
+  /* indicadores compactos */
+  .stats{gap:6px}
+  .stat{padding:8px 10px;gap:0}
+  .stat .label{font-size:12px;line-height:1.3}
+  .stat .big{font-size:16px}
+  .stat .meta{font-size:11.5px}
+  .card-h h2{font-size:16px}
+  .seg{flex-wrap:nowrap;overflow-x:auto;max-width:100%;scrollbar-width:none}
+  .seg::-webkit-scrollbar{display:none}
+  .seg button{white-space:nowrap;flex:none}
+  .fintabsbar .seg button,.mvseg button,.gseg button{flex:1}
+}
 </style>
 </head>
 <body>
@@ -843,7 +864,7 @@ function pct(a,b){return b>0?Math.max(0,Math.min(100,Math.round(a/b*100))):0;}
 
 // ================= armazenamento (Firebase: login Google + Firestore com cache offline) =================
 // Caminho dos dados: users/{uid}/{coleção}/{id}
-const APP_VERSION=10;
+const APP_VERSION=11;
 let fbAuth=null,fdb=null,user=null,unsubs=[],loginErr='';
 const sync={server:{},pending:{},online:navigator.onLine};
 function CFG(){return window.LIFEOS_CONFIG||{};}
@@ -1706,7 +1727,7 @@ const BADGES=[[/notícia|tech/i,'news','lilac'],[/frase/i,'spark','pink'],[/inve
 function decorate(){document.querySelectorAll('#view .card-h > h2').forEach(h=>{if(h.querySelector('.hb'))return;const t=h.textContent;const m=BADGES.find(b=>b[0].test(t))||[0,'spark','pink'];h.insertAdjacentHTML('afterbegin',`<span class="hb hb-${m[2]}">${icon(m[1],2)}</span>`);});}
 function ring(p,color,label){const r=31,c=2*Math.PI*r;const v=Math.max(0,Math.min(100,p||0));return `<div class="ring"><svg viewBox="0 0 76 76" aria-hidden="true"><circle cx="38" cy="38" r="${r}" fill="none" stroke="#eef0f7" stroke-width="8"/><circle cx="38" cy="38" r="${r}" fill="none" stroke="${color}" stroke-width="8" stroke-linecap="round" stroke-dasharray="${c*v/100} ${c}"/></svg><b>${label}</b></div>`;}
 function emptyBox(txt,btn,attrs){return `<div class="empty">${txt}${btn?` <button class="linkbtn" ${attrs}>${btn}</button>`:''}</div>`;}
-function head(title,sub,acts){return headBase(title,sub,acts)+subNav();}
+function head(title,sub,acts){const sn=subNav();return sn?`<div class="headwrap">${headBase(title,sub,acts)}${sn}</div>`:headBase(title,sub,acts);}
 function headBase(title,sub,acts){const r=route();const cur=r.startsWith('projeto-')?'projetos':r.startsWith('plano-')?'vida':r;const nv=NAV.find(n=>Array.isArray(n)&&n[0]===cur);return `<div class="pagehead"><div class="ph"><span class="phicon">${icon(nv?nv[2]:'spark',2)}</span><div style="min-width:0"><h1>${title}</h1>${sub?`<p class="sub">${sub}</p>`:''}</div></div>${acts?`<div class="acts">${acts}</div>`:''}</div>`;}
 function addBtn(label,col,extra,primary=true){return `<button class="btn ${primary?'primary':''}" data-act="new" data-col="${col}" ${extra||''}>${icon('plus',2.2)}${label}</button>`;}
 function stat(label,val,cls,tint,sub){return `<div class="stat ${tint?'tint-'+tint:''}"><span class="label">${label}</span><span class="big ${cls||''}">${val}</span>${sub?`<span class="meta">${sub}</span>`:''}</div>`;}
@@ -2875,30 +2896,27 @@ function vInvest(){
   return `${finHead()}
   ${finTabs()}
   <div class="grid">
-   <section class="card c12"><div class="stats">${stat('Total aplicado',money(T.ap),'','','aportes − resgates')}${stat('Saldo atual',money(T.saldo),'','lilac')}${stat('Rendimento',money(T.rend),T.rend<0?'neg':'pos','',pctTxt(T.pct)+' sobre o aplicado')}${stat('Aportes neste mês',money(aportesMes),'','pink')}</div></section>
+   <section class="card c12 gdhero"><span class="meta">Guardado no total</span><b class="num fhero-v">${money(T.saldo)}</b>
+    <div class="fminis">
+     <div class="fmini ${T.rend<0?'':'t-good'}"><span class="label">Rendeu</span><b class="num ${T.rend<0?'neg':'pos'}">${T.rend<0?'− ':'+ '}${money(Math.abs(T.rend))}</b><span class="meta">${pctTxt(T.pct)} sobre o aplicado</span></div>
+     <div class="fmini t-pink"><span class="label">Guardei neste mês</span><b class="num">${money(aportesMes)}</b></div>
+     <div class="fmini"><span class="label">Total aplicado</span><b class="num">${money(T.ap)}</b><span class="meta">aportes − resgates</span></div>
+    </div></section>
    <section class="card c7"><div class="card-h"><h2>Reserva de emergência</h2><button class="linkbtn" data-act="inv-reserva">Ajustar meta</button></div>
-    ${R.base>0?`<div class="row between" style="flex-wrap:wrap;gap:8px"><span class="big">${money(R.res)}</span><span class="meta">meta: ${money(R.alvo)} (${R.meses} meses de despesas)</span></div>${progressBar(Math.min(100,pct(R.res,R.alvo)))}
-     <div class="alert ${R.cobre>=R.meses?'good':R.cobre>=3?'info':'warn'}"><span class="dot"></span><div>${R.cobre>=R.meses?'Sua reserva está completa. Os próximos aportes podem ir para objetivos de médio e longo prazo.':`Sua reserva cobre <b>${R.cobre.toFixed(1).replace('.',',')} ${R.cobre>=0.95&&R.cobre<1.05?'mês':'meses'}</b> das suas despesas. Faltam ${money(Math.max(0,R.alvo-R.res))} para a meta.`}</div></div>
-     <p class="meta">Cálculo: média das suas despesas dos últimos 3 meses (${money(R.base)} por mês) × ${R.meses}. Conta como reserva o que tiver o objetivo “Reserva de emergência”.</p>`
-     :'<div class="meta">Assim que você lançar despesas no Financeiro, o Life OS calcula quanto precisa ter de reserva.</div>'}
+    ${R.base>0?`<div class="row between" style="flex-wrap:wrap;gap:8px"><span class="big">${money(R.res)}</span><span class="meta">de ${money(R.alvo)} · ${R.meses} meses de gastos</span></div>${progressBar(Math.min(100,pct(R.res,R.alvo)),'var(--lilac)')}
+     <div class="meta">${R.cobre>=R.meses?'<b style="color:var(--good)">Reserva completa ✓</b> Os próximos aportes podem ir para outros objetivos.':`Cobre <b style="color:var(--fg)">${R.cobre.toFixed(1).replace('.',',')} ${R.cobre>=0.95&&R.cobre<1.05?'mês':'meses'}</b> dos seus gastos. Faltam ${money(Math.max(0,R.alvo-R.res))}.`}</div>
+     <details class="fmore ctmore"><summary class="linkbtn">Como é calculado</summary><p class="meta" style="margin-top:6px">Média das suas despesas dos últimos 3 meses (${money(R.base)} por mês) × ${R.meses}. Conta como reserva o que tiver o objetivo “Reserva de emergência”.</p></details>`
+     :'<div class="meta">Assim que você lançar despesas, o Life OS calcula quanto precisa ter de reserva.</div>'}
    </section>
-   <section class="card c5"><div class="card-h"><h2>Onde está seu dinheiro</h2></div>
-    ${tipos.length?`<div class="bar stack" style="height:14px">${tipos.map(([k,v],i)=>`<i style="width:${v/tt*100}%;background:var(${CAT_COLORS[i%8]})"></i>`).join('')}</div>
-    <ul class="list">${tipos.map(([k,v],i)=>`<li><i class="catdot" style="background:var(${CAT_COLORS[i%8]})"></i><span class="grow">${esc(k)}</span><span class="num">${money(v)}</span><span class="meta num" style="width:40px;text-align:right">${Math.round(v/tt*100)}%</span></li>`).join('')}</ul>
-    <div class="label">Por objetivo</div><div class="meta">${Object.entries(porObj).filter(x=>x[1]>0).map(([k,v])=>`${esc(k)}: <b class="num">${money(v)}</b>`).join(' · ')}</div>`:emptyBox('A divisão por tipo aparece quando houver investimentos.')}
+   <section class="card c5"><div class="card-h"><h2>Metas</h2><button class="linkbtn" data-act="new" data-col="metas" data-def-area="Finanças">+ Meta</button></div>
+    ${S.metas.filter(m=>m.area==='Finanças').length?`<ul class="list">${S.metas.filter(m=>m.area==='Finanças').map(metaLi).join('')}</ul>`:emptyBox('Viagem, curso, morar sozinha... Crie uma meta para acompanhar.')}
    </section>
-   <section class="card c12"><div class="card-h"><h2>Meus investimentos</h2><span class="meta">Atualize o saldo uma vez por mês para ver o rendimento real</span></div>
-    ${inv.length?`<div class="tablewrap"><table><thead><tr><th>Investimento</th><th>Tipo</th><th>Objetivo</th><th class="r">Aplicado</th><th class="r">Saldo atual</th><th class="r">Rendimento</th><th>Resgate</th><th></th></tr></thead><tbody>
-    ${inv.map(i=>{const c=invCalc(i);return `<tr><td><button class="linkbtn t" style="color:inherit;font-weight:700;text-align:left" data-act="edit" data-col="investimentos" data-id="${i.id}">${esc(i.nome)}</button><div class="meta">${[i.instituicao?esc(i.instituicao):'',i.saldoEm?'saldo de '+fmtDate(i.saldoEm):''].filter(Boolean).join(' · ')}</div></td><td>${esc(i.tipo||'')}</td><td><span class="tag">${esc(i.objetivo||'')}</span></td><td class="r num">${money(c.ap)}</td><td class="r num"><b>${money(c.saldo)}</b></td><td class="r num ${c.rend<0?'neg':'pos'}">${money(c.rend)}<div class="meta">${pctTxt(c.pct)}</div></td><td class="meta">${esc(i.liquidez||'')}${i.vencimento?'<br>vence '+fmtDate(i.vencimento):''}</td>
-     <td class="r" style="white-space:nowrap"><button class="btn sm" data-act="inv-mov" data-id="${i.id}" data-k="aporte">+ Aporte</button> <button class="btn sm" data-act="inv-mov" data-id="${i.id}" data-k="resgate">Resgatar</button> <button class="btn sm" data-act="inv-saldo" data-id="${i.id}">Atualizar saldo</button></td></tr>`;}).join('')}
-    </tbody></table></div>`:emptyBox('Nenhum investimento ainda. Comece pela reserva de emergência: cadastre onde ela está guardada e quanto tem lá.','Novo investimento','data-act="inv-new"')}
+   <section class="card c12"><div class="card-h"><h2>Onde está o dinheiro</h2><span class="meta">atualize o saldo 1 vez por mês</span></div>
+    ${tipos.length>1?`<div class="bar stack" style="height:10px">${tipos.map(([k,v],i)=>`<i style="width:${v/tt*100}%;background:var(${CAT_COLORS[i%8]})"></i>`).join('')}</div><div class="legend">${tipos.map(([k,v],i)=>`<span><i style="background:var(${CAT_COLORS[i%8]})"></i>${esc(k)} ${Math.round(v/tt*100)}%</span>`).join('')}</div>`:''}
+    ${inv.length?`<ul class="list invlist">${inv.map(i=>{const c=invCalc(i);return `<li class="col"><div class="row between" style="align-items:flex-start;gap:10px"><button class="linkbtn ctname" data-act="edit" data-col="investimentos" data-id="${i.id}"><b class="t">${esc(i.nome)}</b><span class="meta">${[i.objetivo,i.tipo,i.instituicao,i.liquidez].filter(Boolean).map(esc).join(' · ')}${i.vencimento?' · vence '+fmtDate(i.vencimento):''}</span></button><span style="text-align:right;flex:none"><b class="num">${money(c.saldo)}</b><span class="meta num" style="display:block"><span class="${c.rend<0?'neg':'pos'}">${c.rend<0?'− ':'+ '}${money(Math.abs(c.rend))}</span>${i.saldoEm?' · '+fmtDate(i.saldoEm):''}</span></span></div>
+      <div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn sm" data-act="inv-mov" data-id="${i.id}" data-k="aporte">+ Aporte</button><button class="btn sm" data-act="inv-mov" data-id="${i.id}" data-k="resgate">Resgatar</button><button class="btn sm" data-act="inv-saldo" data-id="${i.id}">Atualizar saldo</button></div></li>`;}).join('')}</ul>`:emptyBox('Nenhum investimento ainda. Comece pela reserva de emergência: cadastre onde ela está guardada e quanto tem lá.','Novo investimento','data-act="inv-new"')}
    </section>
-   <section class="card c12"><div class="card-h"><h2>Metas e reserva financeira</h2><button class="linkbtn" data-act="new" data-col="metas" data-def-area="Finanças">Nova meta</button></div>
-    ${S.metas.filter(m=>m.area==='Finanças').length?`<ul class="list">${S.metas.filter(m=>m.area==='Finanças').map(metaLi).join('')}</ul>`:emptyBox('Reserva de emergência, viagem, curso... Crie uma meta para acompanhar.')}
-   </section>
-   <section class="card c12"><div class="card-h"><h2>Últimos aportes e resgates</h2></div>
-    ${movs.length?`<ul class="list">${movs.slice(0,10).map(m=>`<li><span class="pill ${m.v>0?'p-good':'p-warn'}">${m.v>0?'Aporte':'Resgate'}</span><span class="grow t">${esc(m.nome)}${m.obs?` <span class="meta">· ${esc(m.obs)}</span>`:''}</span><span class="meta num">${fmtDate(m.d)}</span><span class="num ${m.v>0?'pos':''}">${m.v>0?'+':'−'} ${money(Math.abs(m.v))}</span></li>`).join('')}</ul>`:'<div class="meta">Os aportes aparecem aqui e, se você quiser, também como despesa na categoria Investimentos.</div>'}
-   </section>
+   ${movs.length?`<details class="card c12 fmore"><summary><h2>Últimos aportes e resgates · ${Math.min(10,movs.length)}</h2></summary><ul class="list" style="margin-top:10px">${movs.slice(0,10).map(m=>`<li><span class="pill ${m.v>0?'p-good':'p-warn'}">${m.v>0?'Aporte':'Resgate'}</span><span class="grow t">${esc(m.nome)}${m.obs?` <span class="meta">· ${esc(m.obs)}</span>`:''}</span><span class="meta num">${fmtDate(m.d)}</span><span class="num ${m.v>0?'pos':''}">${m.v>0?'+':'−'} ${money(Math.abs(m.v))}</span></li>`).join('')}</ul></details>`:''}
   </div>`;
 }
 function invForm(){
