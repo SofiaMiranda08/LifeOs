@@ -171,6 +171,8 @@ async function syncPluggy(env, from) {
     accounts: bankAccs.map(a => ({ id: a.id, name: a.name, number: a.number, subtype: a.subtype, balance: a.balance, currencyCode: a.currencyCode })),
     // cartão com limite 0 (cartão de débito virtual) fica de fora
     cards: cards.filter(c => !(c.creditData && Number(c.creditData.creditLimit) === 0)).map(c => ({ id: c.id, name: c.name, number: c.number, balance: c.balance, limit: c.creditData ? c.creditData.creditLimit : null, available: c.creditData ? c.creditData.availableCreditLimit : null, dueDate: c.creditData ? c.creditData.balanceDueDate : null })),
+    // para o app explicar quando o cartão não vem: quantas contas de crédito o banco mandou (com e sem limite)
+    cardsSeen: cards.length,
     investments,
     from,
     transactions

@@ -864,7 +864,7 @@ function pct(a,b){return b>0?Math.max(0,Math.min(100,Math.round(a/b*100))):0;}
 
 // ================= armazenamento (Firebase: login Google + Firestore com cache offline) =================
 // Caminho dos dados: users/{uid}/{coleção}/{id}
-const APP_VERSION=12;
+const APP_VERSION=13;
 let fbAuth=null,fdb=null,user=null,unsubs=[],loginErr='';
 const sync={server:{},pending:{},online:navigator.onLine};
 function CFG(){return window.LIFEOS_CONFIG||{};}
@@ -1205,7 +1205,7 @@ async function ofSync(manual){
   try{
     const c=ofCfg();const from=addDays(today(),-35);
     const j=await ofFetch(from);
-    await save('config','of',{...strip(c),item:j.item,accounts:j.accounts||[],cards:(j.cards||[]).filter(x=>+x.limit!==0),investments:j.investments||[],lastSync:new Date().toISOString(),fmt:OF_FMT});
+    await save('config','of',{...strip(c),item:j.item,accounts:j.accounts||[],cards:(j.cards||[]).filter(x=>+x.limit!==0),cardsSeen:j.cardsSeen==null?null:j.cardsSeen,investments:j.investments||[],lastSync:new Date().toISOString(),fmt:OF_FMT});
     const n=await ofIngest(j.transactions||[]);
     if(manual||n)toast(n?`${n} lançamento${n>1?'s':''} novo${n>1?'s':''} esperam você classificar`:'Tudo em dia com o banco ✓');
   }catch(e){if(manual||e.code!==401)toast(e.message||'Não foi possível falar com o banco.');}
@@ -1389,8 +1389,10 @@ function ofSheet(){
     <div class="conf"><span>Situação</span><b>${esc(ST_ITEM[it.status]||it.status||'—')}</b>
      <span>Última busca no banco</span><b>${fmtWhen(it.lastUpdatedAt)}</b>
      <span>Próxima busca (a cada ~24 h)</span><b>${fmtWhen(it.nextAutoSyncAt)}</b>
+     <span>Cartão de crédito</span><b>${(c.cards||[]).length?(c.cards||[]).map(x=>esc(x.name||'Cartão')).join(', '):c.cardsSeen?'veio sem limite (ignorado)':c.cardsSeen===0?'não veio do banco':'—'}</b>
      <span>Autorização válida até</span><b class="${ci&&ci.warn?'neg':''}">${ci?fmtDate(ci.date):'—'}</b></div>
     ${ci&&ci.warn?`<div class="alert ${ci.expired?'bad':'warn'}"><span class="dot"></span><span>${ci.expired?'Autorização vencida: o banco parou de mandar dados.':'Faltam '+ci.d+' dias para a autorização vencer.'} Renove em dashboard.pluggy.ai → Aplicações → Demo → Conectar conta → MeuPluggy. Se o item ID mudar, troque no wrangler.toml.</span></div>`:''}
+    ${c.cardsSeen===0?'<div class="alert info"><span class="dot"></span><span>O banco não mandou nenhum cartão de crédito. No Meu Pluggy, confira se a conexão do Nubank inclui o cartão (às vezes é preciso autorizar de novo marcando “Cartão de crédito”).</span></div>':''}
     <span class="meta">🔒 Somente leitura: o Life OS só lê saldo e extrato. Ele nunca move dinheiro. O Meu Pluggy busca no banco uma vez por dia e não dá para forçar antes.</span>
     <a class="btn sm" style="align-self:flex-start" href="https://meu.pluggy.ai" target="_blank" rel="noopener">Abrir o Meu Pluggy</a></div>`);
 }
