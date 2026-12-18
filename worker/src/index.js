@@ -3,7 +3,9 @@
 // somente para a dona do app (token do Firebase conferido aqui). Somente leitura: nunca move dinheiro.
 //
 // Variáveis (wrangler.toml → [vars]): FIREBASE_PROJECT_ID, ALLOWED_EMAIL, ALLOWED_ORIGIN, PLUGGY_CLIENT_ID, PLUGGY_ITEM_ID
-// Segredo (Cloudflare → Configurações → Variáveis → Secret): PLUGGY_CLIENT_SECRET
+// Segredos (Cloudflare → Configurações → Variáveis → Secret): PLUGGY_CLIENT_SECRET, VAPID_PRIVATE
+
+import { pushSave, pushTest, pushDaily, pushReady } from './push.js';
 
 const PLUGGY = 'https://api.pluggy.ai';
 const JWKS_URL = 'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
@@ -17,7 +19,15 @@ export default {
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
     const url = new URL(request.url);
     try {
-      if (url.pathname === '/' || url.pathname === '') return json({ ok: true, service: 'life-os-pluggy' }, 200, cors);
+      if (url.pathname === '/' || url.pathname === '') return json({ ok: true, service: 'life-os-pluggy', aviso: pushReady(env) }, 200, cors);
+      if (url.pathname === '/push/save' || url.pathname === '/push/test') {
+        if (request.method !== 'POST') return json({ error: 'method_not_allowed' }, 405, cors);
+        const c = await verifyFirebaseToken(request, env);
+        if (!c) return json({ error: 'unauthorized' }, 401, cors);
+        if (!pushReady(env)) return json({ error: 'push_not_ready', message: 'Falta configurar o aviso na Cloudflare (VAPID_PRIVATE).' }, 503, cors);
+        const r = url.pathname === '/push/save' ? await pushSave(env, await request.json()) : await pushTest(env);
+        return json(r, r.error ? 400 : 200, cors);
+      }
       if (url.pathname !== '/sync') return json({ error: 'not_found' }, 404, cors);
       if (request.method !== 'GET') return json({ error: 'method_not_allowed' }, 405, cors);
 
@@ -33,7 +43,8 @@ export default {
       const status = e && e.status ? 502 : 500;
       return json({ error: status === 502 ? 'pluggy_error' : 'internal_error', message: String(e && e.message || e) }, status, cors);
     }
-  }
+  },
+  async scheduled(event, env, ctx) { ctx.waitUntil(pushDaily(env)); }
 };
 
 // ---------- CORS ----------
@@ -42,7 +53,7 @@ function corsHeaders(request, env) {
   const allowed = (env.ALLOWED_ORIGIN || '').replace(/\/$/, '');
   return {
     'Access-Control-Allow-Origin': origin === allowed ? allowed : 'null',
-    'Access-Control-Allow-Methods': 'GET, OPTIONS',
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
     'Access-Control-Allow-Headers': 'Authorization, Content-Type',
     'Access-Control-Max-Age': '86400',
     'Vary': 'Origin'
