@@ -712,6 +712,30 @@ button.fmini:hover{filter:brightness(.98)}
   .fmini b{font-size:14px!important;white-space:nowrap;letter-spacing:-.01em}
   .fmini .meta{font-size:11.5px}
 }
+/* ===== Repaginação, etapa 3 (versão 10): Início e menu de 6 itens ===== */
+.side a.nav{padding:11px 12px}
+.subnav{display:flex;gap:4px;margin:-6px 0 18px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
+.subnav::-webkit-scrollbar{display:none}
+.subnav a{padding:9px 14px;font-weight:700;font-size:14px;color:var(--muted);text-decoration:none;border-bottom:2.5px solid transparent;margin-bottom:-1px;white-space:nowrap}
+.subnav a:hover{color:var(--fg)}
+.subnav a[aria-current="page"]{color:var(--pink-strong);border-bottom-color:var(--pink)}
+.attn{border-color:#f1d3dc}
+.attn.ok{border-color:var(--line)}
+.alist>li{padding:0!important}
+.arow{display:flex;align-items:center;gap:12px;width:100%;padding:11px 0;border:0;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer;min-height:52px}
+.arow .grow{display:flex;flex-direction:column;min-width:0}
+.arow:hover b{color:var(--accent)}
+.adot{width:8px;height:8px;border-radius:50%;flex:none;background:var(--accent)}
+.adot.bad{background:var(--bad)}.adot.warn{background:var(--warn)}.adot.info{background:var(--accent)}
+.achev{color:var(--soft);font-size:20px;line-height:1}
+.hm-v{font-size:30px;font-weight:800;letter-spacing:-.02em}
+.ofmini{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))!important}
+@media (max-width:860px){
+  .tophead .acts{display:none}
+  .tophead{margin-bottom:14px}
+  .subnav{margin-top:-4px;margin-left:-16px;margin-right:-16px;padding:0 10px}
+  .ofmini .fk .meta{display:none}
+}
 </style>
 </head>
 <body>
@@ -764,10 +788,10 @@ const IC={
 const icon=(n,w)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w||1.8}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${IC[n]}"/></svg>`;
 
 const NAV=[
- 'Meu dia',['inicio','Visão geral','home'],['rotina','Rotina e tarefas','check'],['financeiro','Financeiro','wallet'],
- 'Crescer',['estudos','Estudos','book'],['carreira','Carreira','briefcase'],['projetos','Projetos','folder'],
- 'Viver',['vida','Vida pessoal','heart'],['saude','Saúde e bem-estar','activity'],
- 'Extras',['notas','Notas rápidas','note'],['novidades','Inspiração e tech','spark']
+ ['inicio','Visão geral','home'],['rotina','Rotina e tarefas','check'],['financeiro','Financeiro','wallet'],
+ ['estudos','Estudos','book'],['carreira','Carreira','briefcase'],['projetos','Projetos','folder'],
+ ['vida','Vida pessoal','heart'],['saude','Saúde e bem-estar','activity'],
+ ['notas','Notas rápidas','note'],['novidades','Inspiração e tech','spark']
 ];
 
 // ================= estado =================
@@ -819,7 +843,7 @@ function pct(a,b){return b>0?Math.max(0,Math.min(100,Math.round(a/b*100))):0;}
 
 // ================= armazenamento (Firebase: login Google + Firestore com cache offline) =================
 // Caminho dos dados: users/{uid}/{coleção}/{id}
-const APP_VERSION=9;
+const APP_VERSION=10;
 let fbAuth=null,fdb=null,user=null,unsubs=[],loginErr='';
 const sync={server:{},pending:{},online:navigator.onLine};
 function CFG(){return window.LIFEOS_CONFIG||{};}
@@ -1309,12 +1333,12 @@ function ofHomeCard(){
   if(!c.item)return `<section class="card c12 ofcard" data-act="of-sheet"><div class="card-h"><h2>Open Finance</h2><span class="pill p-info">somente leitura</span></div><div class="meta">${ofBusy?'Buscando seu extrato no banco…':'Ainda não buscamos nada no banco.'}</div>${ofBusy?'':'<button class="btn sm" data-act="of-sync" style="align-self:flex-start">Atualizar pelo banco</button>'}</section>`;
   const cx=sum(c.investments||[],i=>i.balance);const ci=consentInfo();const conf=ofConferencia();
   return `<section class="card c12 ofcard" data-act="of-sheet" role="button" tabindex="0"><div class="card-h"><h2>${esc(c.item.connector&&c.item.connector.name||'Banco')}</h2><span class="meta">${ofBusy?'Buscando…':'Banco atualizado '+fmtWhen(c.item.lastUpdatedAt)+(c.item.nextAutoSyncAt?' · próxima ~'+fmtHM(c.item.nextAutoSyncAt):'')}</span></div>
-    <div class="fkpis">
+    <div class="fkpis ofmini">
      <div class="fk t-acc"><span class="label">Saldo em conta</span><b class="num">${money(conf.saldo)}</b><span class="meta">no banco</span></div>
      ${(c.investments||[]).length?`<div class="fk"><span class="label">Caixinhas</span><b class="num">${money(cx)}</b><span class="meta">${c.investments.length} aplicaç${c.investments.length>1?'ões':'ão'}</span></div>`:''}
      <div class="fk t-good"><span class="label">Disponível de verdade</span><b class="num ${conf.disp<0?'neg':'pos'}">${money(conf.disp)}</b><span class="meta">saldo + a receber − a pagar</span></div>
     </div>
-    ${pend.length?`<button class="alert warn ofpend" data-act="of-queue"><span class="dot"></span><span><b>${pend.length} lançamento${pend.length>1?'s':''} novo${pend.length>1?'s':''}</b> espera${pend.length>1?'m':''} você classificar →</span></button>`:''}
+    ${pend.length&&route()!=='inicio'?`<button class="alert warn ofpend" data-act="of-queue"><span class="dot"></span><span><b>${pend.length} lançamento${pend.length>1?'s':''} novo${pend.length>1?'s':''}</b> espera${pend.length>1?'m':''} você classificar →</span></button>`:''}
     ${!bfFlag()&&!ofBusy?'<button class="alert info ofpend" data-act="of-bf"><span class="dot"></span><span><b>Trazer o horário dos gastos antigos?</b> Liga o que você anotou à mão ao extrato do banco →</span></button>':''}
     ${ci&&ci.warn?`<div class="alert ${ci.expired?'bad':'warn'}"><span class="dot"></span><span>${ci.expired?'A autorização do Open Finance venceu.':'A autorização do Open Finance vence em '+ci.d+' dia'+(ci.d!==1?'s':'')+'.'} Renove no painel da Pluggy.</span></div>`:''}
   </section>`;
@@ -1638,10 +1662,18 @@ function short(v){const a=Math.abs(v);return (v<0?'-':'')+(a>=1e6?(a/1e6).toFixe
 const VIEWS={inicio:vInicio,estudos:vEstudos,carreira:vCarreira,projetos:vProjetos,rotina:vRotina,financeiro:vFinanceiro,vida:vVida,saude:vSaude,notas:vNotas,novidades:vNovidades};
 const ALIAS={tarefas:'rotina',agenda:'rotina',metas:'carreira',anotacoes:'notas'};
 function route(){let h=location.hash.slice(1);if(ALIAS[h])h=ALIAS[h];if(h.startsWith('projeto-')||h.startsWith('plano-'))return h;return VIEWS[h]?h:'inicio';}
+// Menu principal: 6 itens. Crescer, Vida e Notas juntam páginas que já existiam (cada uma com abas no topo).
+const MENU=[['inicio','Início','home',['inicio']],['rotina','Rotina','check',['rotina']],['financeiro','Dinheiro','wallet',['financeiro']],
+ ['estudos','Crescer','book',['estudos','carreira','projetos']],['vida','Vida','heart',['vida','saude']],['notas','Notas','note',['notas','novidades']]];
+const SUBNOME={estudos:'Estudos',carreira:'Carreira',projetos:'Projetos',vida:'Vida pessoal',saude:'Saúde',notas:'Notas',novidades:'Inspiração'};
+function curPage(){const r=route();return r.startsWith('projeto-')?'projetos':r.startsWith('plano-')?'vida':r;}
+function menuOf(p){return MENU.find(m=>m[3].includes(p));}
+function subNav(){const p=curPage();const m=menuOf(p);if(!m||m[3].length<2)return '';
+  return `<nav class="subnav" aria-label="${m[1]}">${m[3].map(k=>`<a href="#${k}" ${k===p?'aria-current="page"':''}>${SUBNOME[k]}</a>`).join('')}</nav>`;}
 function renderNav(){
-  const r=route();const cur=r.startsWith('projeto-')?'projetos':r.startsWith('plano-')?'vida':r;
-  document.getElementById('nav').innerHTML=NAV.map(n=>Array.isArray(n)?`<a class="nav" href="#${n[0]}" ${cur===n[0]?'aria-current="page"':''} title="${n[1]}"><span class="ni">${icon(n[2])}</span><span class="lbl">${n[1]}</span></a>`:`<div class="navsec">${n}</div>`).join('');
-  const nv=NAV.find(n=>Array.isArray(n)&&n[0]===cur);document.getElementById('mtitle').textContent=nv?nv[1]:'Life OS';
+  const cur=curPage();const mc=menuOf(cur);
+  document.getElementById('nav').innerHTML=MENU.map(m=>`<a class="nav" href="#${m[0]}" ${mc&&mc[0]===m[0]?'aria-current="page"':''} title="${m[1]}"><span class="ni">${icon(m[2])}</span><span class="lbl">${m[1]}</span></a>`).join('');
+  document.getElementById('mtitle').textContent=mc?mc[1]:'Life OS';
 }
 function renderChrome(){
   const [sc,sl]=syncStatus();const pill=`<span class="syncpill ${sc}" title="${sl}">${sl}</span>`;
@@ -1674,7 +1706,8 @@ const BADGES=[[/notícia|tech/i,'news','lilac'],[/frase/i,'spark','pink'],[/inve
 function decorate(){document.querySelectorAll('#view .card-h > h2').forEach(h=>{if(h.querySelector('.hb'))return;const t=h.textContent;const m=BADGES.find(b=>b[0].test(t))||[0,'spark','pink'];h.insertAdjacentHTML('afterbegin',`<span class="hb hb-${m[2]}">${icon(m[1],2)}</span>`);});}
 function ring(p,color,label){const r=31,c=2*Math.PI*r;const v=Math.max(0,Math.min(100,p||0));return `<div class="ring"><svg viewBox="0 0 76 76" aria-hidden="true"><circle cx="38" cy="38" r="${r}" fill="none" stroke="#eef0f7" stroke-width="8"/><circle cx="38" cy="38" r="${r}" fill="none" stroke="${color}" stroke-width="8" stroke-linecap="round" stroke-dasharray="${c*v/100} ${c}"/></svg><b>${label}</b></div>`;}
 function emptyBox(txt,btn,attrs){return `<div class="empty">${txt}${btn?` <button class="linkbtn" ${attrs}>${btn}</button>`:''}</div>`;}
-function head(title,sub,acts){const r=route();const cur=r.startsWith('projeto-')?'projetos':r.startsWith('plano-')?'vida':r;const nv=NAV.find(n=>Array.isArray(n)&&n[0]===cur);return `<div class="pagehead"><div class="ph"><span class="phicon">${icon(nv?nv[2]:'spark',2)}</span><div style="min-width:0"><h1>${title}</h1>${sub?`<p class="sub">${sub}</p>`:''}</div></div>${acts?`<div class="acts">${acts}</div>`:''}</div>`;}
+function head(title,sub,acts){return headBase(title,sub,acts)+subNav();}
+function headBase(title,sub,acts){const r=route();const cur=r.startsWith('projeto-')?'projetos':r.startsWith('plano-')?'vida':r;const nv=NAV.find(n=>Array.isArray(n)&&n[0]===cur);return `<div class="pagehead"><div class="ph"><span class="phicon">${icon(nv?nv[2]:'spark',2)}</span><div style="min-width:0"><h1>${title}</h1>${sub?`<p class="sub">${sub}</p>`:''}</div></div>${acts?`<div class="acts">${acts}</div>`:''}</div>`;}
 function addBtn(label,col,extra,primary=true){return `<button class="btn ${primary?'primary':''}" data-act="new" data-col="${col}" ${extra||''}>${icon('plus',2.2)}${label}</button>`;}
 function stat(label,val,cls,tint,sub){return `<div class="stat ${tint?'tint-'+tint:''}"><span class="label">${label}</span><span class="big ${cls||''}">${val}</span>${sub?`<span class="meta">${sub}</span>`:''}</div>`;}
 function progressBar(p,color){return `<div class="bar" role="progressbar" aria-valuenow="${p}" aria-valuemin="0" aria-valuemax="100"><i style="width:${p}%;${color?'background:'+color:''}"></i></div>`;}
@@ -1749,12 +1782,16 @@ function vInicio(){
      </ol></section>`:'';
   // ---- precisa de atenção ----
   const contaLi=(l,venc)=>`<li><input type="checkbox" class="chk" data-act="l-pago" data-id="${l.id}" aria-label="Marcar ${esc(l.descricao)} como pago"><div class="grow"><div class="t">${esc(l.descricao)}${paraOf(l)?` <span class="meta">· ${esc(paraOf(l))}</span>`:''}</div><div class="meta ${venc?'neg':''}">${venc?'Venceu '+relDay(l.data).toLowerCase():'Vence '+relDay(l.data).toLowerCase()}</div></div><span class="num"><b>${money(l.valor)}</b></span></li>`;
-  const nAttn=atr.length+vencidas.length+logo.length;
-  const attn=nAttn?`<section class="card c12 attn"><div class="card-h"><h2>Precisa da sua atenção</h2><span class="pill p-bad">${nAttn} ${nAttn>1?'itens':'item'}</span></div>
-     <div class="attn-cols">
-      ${vencidas.length||logo.length?`<div><div class="label">Contas para pagar</div><ul class="list">${vencidas.map(l=>contaLi(l,true)).join('')}${logo.map(l=>contaLi(l,false)).join('')}</ul></div>`:''}
-      ${atr.length?`<div><div class="row between"><span class="label">Tarefas atrasadas</span>${voltou?'':'<button class="linkbtn" data-act="reag-atr">Trazer todas para hoje</button>'}</div><ul class="list">${atr.slice(0,5).map(x=>taskLi(x,x.data,{showDate:true})).join('')}</ul>${atr.length>5?`<a class="lk" href="#rotina">Ver todas (${atr.length})</a>`:''}</div>`:''}
-     </div></section>`
+  const pendB=ofOn()?ofPending():[];const ciB=ofOn()&&ofCfg().item?consentInfo():null;
+  const arow=(cls,tit,sub,attrs)=>`<li><button class="arow" ${attrs}><span class="adot ${cls}"></span><span class="grow"><b>${tit}</b><span class="meta">${sub}</span></span><span class="achev" aria-hidden="true">›</span></button></li>`;
+  const rows=[];
+  if(vencidas.length)rows.push(arow('bad',`${vencidas.length} conta${vencidas.length>1?'s':''} vencida${vencidas.length>1?'s':''}`,`${esc(vencidas.slice(0,2).map(l=>l.descricao).join(' e '))}${vencidas.length>2?' e mais '+(vencidas.length-2):''} · ${money(sum(vencidas,l=>l.valor))}`,'data-act="fin-vencidos"'));
+  if(logo.length)rows.push(arow('warn',`${logo.length} conta${logo.length>1?'s':''} vence${logo.length>1?'m':''} até ${relDay(logo[logo.length-1].data).toLowerCase()}`,`${esc(logo.slice(0,2).map(l=>l.descricao).join(' e '))} · ${money(sum(logo,l=>l.valor))}`,'data-act="fin-tab" data-k="contas"'));
+  if(pendB.length)rows.push(arow('info',`${pendB.length} lançamento${pendB.length>1?'s':''} do banco para revisar`,'leva menos de 1 minuto','data-act="of-queue"'));
+  if(atr.length)rows.push(arow('warn',`${atr.length} tarefa${atr.length>1?'s':''} atrasada${atr.length>1?'s':''}`,`${esc(atr[0].titulo||'')}${atr.length>1?' e mais '+(atr.length-1):''}`,'data-act="go" data-href="#rotina"'));
+  if(ciB&&ciB.warn)rows.push(arow(ciB.expired?'bad':'warn',ciB.expired?'A autorização do banco venceu':'A autorização do banco vence em '+ciB.d+' dia'+(ciB.d!==1?'s':''),'Renove no painel da Pluggy','data-act="of-sheet"'));
+  const nAttn=rows.length;
+  const attn=nAttn?`<section class="card c12 attn"><div class="card-h"><h2>Precisa de você</h2>${atr.length&&!voltou?'<button class="linkbtn" data-act="reag-atr">Trazer tarefas atrasadas para hoje</button>':''}</div><ul class="list alist">${rows.join('')}</ul></section>`
     :voltou?'':`<section class="card c12 attn ok"><div class="row"><span class="okdot">✓</span><div><b>Tudo em dia.</b> <span class="meta">Nenhuma conta vencida nem tarefa atrasada.</span></div></div></section>`;
   // ---- hoje ----
   const ws=weekStart(t);
@@ -1769,21 +1806,16 @@ function vInicio(){
   const falta=r.pend+r.venc;const mesNome=monthLabel(k).split(' ')[0];
   const d5n=(()=>{let kk=k;let d=quintoDiaUtil(kk);if(d<t){kk=ym(addMonths(k+'-01',1));d=quintoDiaUtil(kk);}const fx=fixosDoMes(kk);return {d,n:fx.length,tot:sum(fx,l=>l.valor)};})();
   const gastoReal=r.recPrev>0?Math.round(r.despPrev/r.recPrev*100):null;const gastoPct=gastoReal==null?(r.despPrev>0?100:0):Math.min(100,gastoReal);
-  const money_=`<section class="card c5"><div class="card-h"><h2>Dinheiro em ${mesNome.toLowerCase()}</h2><a class="lk" href="#financeiro" data-act="fin-tab" data-k="resumo">Abrir financeiro</a></div>
-     <div class="bigline"><span class="label">Sobra do mês, se pagar tudo</span><b class="num ${r.saldoPrev<0?'neg':'pos'}">${money(r.saldoPrev)}</b></div>
-     <div class="minis">
-       <div><span class="meta">Entrou</span><b class="num pos">${money(r.recReal)}</b></div>
-       <div><span class="meta">Já gastei</span><b class="num">${money(r.despReal)}</b></div>
-       <div><span class="meta">Falta pagar</span><b class="num ${r.venc?'neg':falta?'wrn':''}">${money(falta)}</b></div>
-     </div>
-     ${r.recPrev>0||r.despPrev>0?`<div><div class="row between meta" style="margin-bottom:5px"><span>Gastos do mês x o que entra</span><span class="num ${gastoReal>100?'neg':''}">${gastoReal==null?'sem entradas':gastoReal+'%'}</span></div>${progressBar(gastoPct,gastoPct>=100?'var(--bad)':'')}</div>`:''}
-     ${d5n.n?`<div class="meta">Próximo 5º dia útil: <b>${fmtDate(d5n.d)}</b> · ${d5n.n} contas fixas (${money(d5n.tot)})</div>`:''}
-     <div class="row" style="gap:14px;flex-wrap:wrap"><a class="lk" href="#financeiro" data-act="fin-tab" data-k="prox">Ver próximo mês</a><button class="linkbtn" data-act="new-lanc">+ Lançar gasto</button></div>
+  const money_=`<section class="card c5 homemoney"><div class="card-h"><h2>Dinheiro em ${mesNome.toLowerCase()}</h2><a class="lk" href="#financeiro" data-act="fin-tab" data-k="mes">Abrir</a></div>
+     <div class="row" style="align-items:baseline;gap:8px;flex-wrap:wrap"><b class="num hm-v ${r.saldoPrev<0?'neg':'pos'}">${money(r.saldoPrev)}</b><span class="meta">sobra se pagar tudo</span></div>
+     ${r.recPrev>0||r.despPrev>0?`<div><div class="row between meta" style="margin-bottom:5px"><span>Gasto do mês x o que entra</span><span class="num ${gastoReal>100?'neg':''}">${gastoReal==null?'sem entradas':gastoReal+'%'}</span></div>${progressBar(gastoPct,gastoPct>=100?'var(--bad)':'var(--pink)')}</div>`:''}
+     <div class="row between meta" style="flex-wrap:wrap;gap:6px"><span>A pagar: <b class="num ${r.venc?'neg':falta?'wrn':''}">${money(falta)}</b></span>${d5n.n?`<span>5º dia útil: <b>${fmtDate(d5n.d)}</b></span>`:''}</div>
+     <div class="row" style="gap:14px;flex-wrap:wrap"><button class="linkbtn" data-act="new-gasto">+ Lançar gasto</button><a class="lk" href="#financeiro" data-act="fin-tab" data-k="prox">Ver próximo mês</a></div>
    </section>`;
   const news=latestNews();
   const msg=nAct>=5?'Que semana! Você está mantendo o ritmo.':nAct>=2?'Cada dia conta. Continue no seu tempo.':'Recomeçar faz parte. Um passo hoje já vale.';
   return `<div class="tophead"><div><h1>${saud}, Sofia <span aria-hidden="true" style="color:var(--pink)">♡</span></h1><p class="sub">${longDate(t)}</p></div>
-    <div class="acts"><button class="btn" data-act="new" data-col="tarefas">${icon('plus',2.2)}Tarefa</button><button class="btn" data-act="new" data-col="compromissos">${icon('plus',2.2)}Compromisso</button><button class="btn" data-act="new" data-col="notas">${icon('plus',2.2)}Nota</button><button class="btn primary" data-act="new-lanc">${icon('plus',2.2)}Lançamento</button></div></div>
+    <div class="acts"><button class="btn" data-act="new" data-col="tarefas">${icon('plus',2.2)}Tarefa</button><button class="btn" data-act="new" data-col="compromissos">${icon('plus',2.2)}Compromisso</button><button class="btn" data-act="new" data-col="notas">${icon('plus',2.2)}Nota</button><button class="btn primary" data-act="new-gasto">${icon('plus',2.2)}Gasto</button></div></div>
   <div class="grid">
    ${welcome}
    ${attn}
@@ -1799,13 +1831,6 @@ function vInicio(){
    </section>
    <section class="card c5"><div class="card-h"><h2>De onde você parou</h2></div>
      ${rec.length?`<ul class="list recent">${rec.map(x=>`<li><a class="recent-it" ${x.link}><span class="pill p-muted">${x.k}</span><span class="grow t">${esc(x.t)}</span><span class="meta">${relTime(x.ts)}</span></a></li>`).join('')}</ul>`:'<div class="meta">As últimas coisas que você criar ou editar aparecem aqui, para retomar rápido.</div>'}
-   </section>
-   <section class="card c7"><div class="card-h"><h2>Notícias de tecnologia</h2><a class="lk" href="#novidades">Ver todas</a></div>${newsList(news,3,true)}</section>
-   <section class="card c5 sidecol">
-     ${quoteBox(t)}
-     <div><div class="row between" style="margin-bottom:8px"><span class="label">Sua semana</span><span class="meta">${nAct} de 7 dias ativa</span></div>
-      <div class="actdots">${act.map(a=>`<span class="ad ${a.on?'on':''} ${a.d===t?'today':''}" title="${fmtDate(a.d)}"><i></i><small>${DIAS[wd(a.d)].slice(0,1)}</small></span>`).join('')}</div>
-      <p class="meta" style="margin-top:8px">${msg}</p></div>
    </section>
   </div>`;
 }
@@ -1986,8 +2011,8 @@ function finTabs(){const tb=UI.finTab==='lanc'?'mes':UI.finTab;const T=[['mes','
   return `<div class="tabsbar fintabsbar"><div class="seg fintabs" role="group" aria-label="Seção do dinheiro">${T.map(([k,l])=>`<button data-act="fin-tab" data-k="${k}" aria-pressed="${tb===k}">${l}</button>`).join('')}</div></div>`;}
 function finMonthNav(){const f=UI.fin;const t=today();return `<div class="monthbar"><div class="monthnav"><button class="btn sm" data-act="ff-mes" data-d="-1" aria-label="Mês anterior">‹</button><b>${monthLabel(f.mes)}</b><button class="btn sm" data-act="ff-mes" data-d="1" aria-label="Próximo mês">›</button></div>${f.mes!==ym(t)?'<button class="linkbtn" data-act="ff-mes" data-d="0">Voltar para o mês atual</button>':''}</div>`;}
 function finHead(){
-  if(UI.finTab==='guardar')return head('Financeiro','Quanto você guardou, quanto rendeu e suas metas.',`<button class="btn" data-act="inv-reserva">Meta da reserva</button><button class="btn primary" data-act="inv-new">${icon('plus',2.2)}Investimento</button>`);
-  return head('Financeiro','Seu dinheiro, mês a mês.',`<button class="btn primary" data-act="new-gasto">${icon('plus',2.2)}Lançamento</button><button class="btn" data-act="fin-config">Categorias</button><button class="btn" data-act="fin-export">${icon('down')}Exportar</button>`);}
+  if(UI.finTab==='guardar')return head('Dinheiro','Quanto você guardou, quanto rendeu e suas metas.',`<button class="btn" data-act="inv-reserva">Meta da reserva</button><button class="btn primary" data-act="inv-new">${icon('plus',2.2)}Investimento</button>`);
+  return head('Dinheiro','Seu dinheiro, mês a mês.',`<button class="btn primary" data-act="new-gasto">${icon('plus',2.2)}Lançamento</button><button class="btn" data-act="fin-config">Categorias</button><button class="btn" data-act="fin-export">${icon('down')}Exportar</button>`);}
 // Versão 9: o Financeiro tem 3 abas (Mês, Contas, Guardar). As abas antigas continuam funcionando: viram uma destas.
 const FIN_ALIAS={resumo:'mes',controle:'mes',fixas:'contas',parc:'contas',inv:'guardar'};
 function vFinanceiro(){
@@ -2815,6 +2840,7 @@ function vNovidades(){
   const prox=[1,2,3].map(i=>addDays(t,-i));
   return `${head('Inspiração e tech','Uma frase nova todo dia e as notícias mais importantes do mundo da tecnologia.')}
   <section class="hero" style="grid-template-columns:1fr">${quoteBox(t,true)}</section>
+  ${(()=>{const act=diasAtivos();const nAct=act.filter(x=>x.on).length;return `<section class="card" style="margin-bottom:18px"><div class="row between"><h2>Sua semana</h2><span class="meta">${nAct} de 7 dias ativa</span></div><div class="actdots">${act.map(a=>`<span class="ad ${a.on?'on':''} ${a.d===t?'today':''}" title="${fmtDate(a.d)}"><i></i><small>${DIAS[wd(a.d)].slice(0,1)}</small></span>`).join('')}</div><p class="meta">${nAct>=5?'Que semana! Você está mantendo o ritmo.':nAct>=2?'Cada dia conta. Continue no seu tempo.':'Recomeçar faz parte. Um passo hoje já vale.'}</p></section>`;})()}
   <div class="grid">
    <section class="card c8"><div class="card-h"><h2>Notícias de hoje</h2><span class="meta">${docs[0]?fmtDate(docs[0].id):''}</span></div>${newsList(docs[0],99)}</section>
    <section class="card c4"><div class="card-h"><h2>Frases favoritas</h2></div>
@@ -3032,6 +3058,7 @@ document.addEventListener('click',async e=>{
     case 'edit-config':openConfigForm(el.dataset.key);break;
     case 'new-lanc':formLanc();break;
     case 'new-gasto':formGasto();break;
+    case 'go':location.hash=el.dataset.href;break;
     case 'gasto-mais':{const f=document.getElementById('sheetform');const g=gastoLer(f);closeSheet();formLanc(null,{...g,tipo:el.dataset.k||'despesa'});break;}
     case 'fin-mov':UI.finMov=el.dataset.k;render();break;
     case 'edit-lanc':{const l=byId('lancamentos',id);if(l)formLanc(l);break;}
