@@ -1,7 +1,7 @@
 // Service worker do Life OS.
 // Sempre busca a versão nova na rede (cache: 'no-cache'), e só usa a cópia guardada quando está sem internet.
 // Assim o iPhone não fica preso numa versão velha. Troque o número a cada versão (igual ao APP_VERSION do index.html).
-const VERSAO = 'lifeos-v5';
+const VERSAO = 'lifeos-v6';
 const ARQUIVOS = ['./', './index.html', './config.js', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
@@ -24,4 +24,18 @@ self.addEventListener('fetch', e => {
       .then(r => { if (r && (r.ok || r.type === 'opaque')) { const c = r.clone(); caches.open(VERSAO).then(x => x.put(req, c)); } return r; })
       .catch(() => caches.match(req).then(r => r || (req.mode === 'navigate' ? caches.match('./index.html') : undefined)))
   );
+});
+
+// Aviso do 5º dia útil: o Worker manda {title, body, url}
+self.addEventListener('push', e => {
+  let d = {}; try { d = e.data ? e.data.json() : {}; } catch (_) { d = { body: e.data && e.data.text() }; }
+  e.waitUntil(self.registration.showNotification(d.title || 'Life OS', { body: d.body || '', icon: './icons/icon-192.png', badge: './icons/icon-192.png', data: { url: d.url || './#financeiro' }, tag: 'lifeos-aviso' }));
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const url = new URL((e.notification.data && e.notification.data.url) || './', self.registration.scope).href;
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(cs => {
+    for (const c of cs) { if ('focus' in c) { c.navigate(url).catch(() => {}); return c.focus(); } }
+    return self.clients.openWindow(url);
+  }));
 });

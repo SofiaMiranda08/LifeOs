@@ -13,5 +13,7 @@ window.LIFEOS_CONFIG = {
   // único e-mail que pode entrar
   allowedEmail: 'sofiaprojetos20@gmail.com',
   // endereço do Worker da Cloudflare (ex.: 'https://life-os.SEU-SUBDOMINIO.workers.dev'). Vazio = Open Finance desligado.
-  worker: 'https://lifeos.sofiaprojetos20.workers.dev'
+  worker: 'https://lifeos.sofiaprojetos20.workers.dev',
+  // chave pública do aviso do 5º dia útil (a privada fica só na Cloudflare)
+  vapid: 'BE8NZ68aRX6Kl663FGasdExFw6DMTtu55S8uT67R9celDv_v9t7eZSfTs36x3_40roCIb1MPMdStzhcGO9F-ayA'
 };
