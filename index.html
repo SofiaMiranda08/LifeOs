@@ -645,7 +645,7 @@ function pct(a,b){return b>0?Math.max(0,Math.min(100,Math.round(a/b*100))):0;}
 
 // ================= armazenamento (Firebase: login Google + Firestore com cache offline) =================
 // Caminho dos dados: users/{uid}/{coleção}/{id}
-const APP_VERSION=4;
+const APP_VERSION=5;
 let fbAuth=null,fdb=null,user=null,unsubs=[],loginErr='';
 const sync={server:{},pending:{},online:navigator.onLine};
 function CFG(){return window.LIFEOS_CONFIG||{};}
@@ -807,6 +807,17 @@ function refundCandidates(t,pool){
     .map(l=>({l,sim:(nameWords(l.descricao)[0]&&ws.has(nameWords(l.descricao)[0]))?1:0}))
     .sort((a,b)=>b.sim-a.sim||b.l.data.localeCompare(a.l.data)).map(x=>x.l);
 }
+// ---- devoluções de amigos ----
+// Pix que alguém me mandou para pagar a parte dela num gasto meu (churrasco dividido, Uber que pedi para outra pessoa).
+// Não é renda: abate o gasto. O gasto guarda valorTotal (o que saiu da conta) e devolucoes; valor passa a ser só a minha parte.
+const r2=n=>Math.round(n*100)/100;
+function devolSoma(l){return r2(sum(l.devolucoes||[],x=>+x.v||0));}
+function devolCandidates(t,pool){const lo=addDays(t.date,-60);
+  return (pool||S.lancamentos).filter(l=>l.tipo==='despesa'&&!l.estornoBk&&l.valor>0.005&&l.data>=lo&&l.data<=t.date)
+    .sort((a,b)=>(eqV(b.valor,t.v)-eqV(a.valor,t.v))||b.data.localeCompare(a.data)).slice(0,25);}
+function devolWrite(l,t){const tot=+l.valorTotal||l.valor+devolSoma(l);const v=r2(Math.min(Math.abs(t.v),l.valor));
+  const dv=[...(l.devolucoes||[]),{h:t.h,v,de:nomeAmigavel(t),data:t.date}];
+  return ['lancamentos',l.id,{...strip(l),valorTotal:r2(tot),devolucoes:dv,valor:Math.max(0,r2(tot-sum(dv,x=>x.v)))}];}
 function estornoWrite(l,t){return ['lancamentos',l.id,{...strip(l),estornoBk:t.h,estornadoEm:t.date}];}
 // saída do banco ainda sem classificação que este estorno anula (os dois saem da fila)
 function pendingOutTx(t,months){
@@ -1064,7 +1075,7 @@ function ofSheet(){
   const c=ofCfg();const it=c.item||{};const ci=consentInfo();const conf=ofConferencia();
   const tx=ofAllTx().filter(t=>t.date>=addDays(today(),-30));
   const days={};tx.forEach(t=>{(days[t.date]=days[t.date]||[]).push(t);});
-  const tag=t=>!t._s?'<button class="pill p-warn" data-act="of-classify" data-h="'+t.h+'">Novo</button>':t._s==='cx'?'<span class="pill p-info">Caixinha</span>':t._s==='ign'?'<span class="pill p-muted">Fora do app</span>':t._s.startsWith('e:')?'<span class="pill p-info">Estorno de gasto</span>':t._s.startsWith('ex:')?'<span class="pill p-muted">Estornado</span>':'<span class="pill p-good">No app</span>';
+  const tag=t=>!t._s?'<button class="pill p-warn" data-act="of-classify" data-h="'+t.h+'">Novo</button>':t._s==='cx'?'<span class="pill p-info">Caixinha</span>':t._s==='ign'?'<span class="pill p-muted">Fora do app</span>':t._s.startsWith('e:')?'<span class="pill p-info">Estorno de gasto</span>':t._s.startsWith('d:')?'<span class="pill p-info">Devolução de gasto</span>':t._s.startsWith('ex:')?'<span class="pill p-muted">Estornado</span>':'<span class="pill p-good">No app</span>';
   openPanel(`<div class="card-h"><h2>Open Finance${it.connector?' · '+esc(it.connector.name):''}</h2><button class="icon-x" data-act="close" aria-label="Fechar">×</button></div>
    <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn primary sm" data-act="of-sync">${ofBusy?'Buscando…':'Atualizar pelo banco'}</button><label class="btn sm" style="cursor:pointer">Importar CSV do banco<input type="file" accept=".csv,text/csv" id="of-csv" hidden></label><button class="btn sm" data-act="of-hist">Montar meses passados</button><button class="btn sm" data-act="of-bf">Trazer horários antigos</button></div>
    <div class="rz"><span class="label">Conferência de hoje</span>
@@ -1090,12 +1101,12 @@ function ofSheet(){
 // ---------- fila de classificação ----------
 let ofQueueMode=false;
 function ofQueue(){const p=ofPending();if(!p.length){closeSheet();toast('Nada para classificar ✓');ofQueueMode=false;return;}ofQueueMode=true;ofClassify(p[0].h);}
-function ofClassify(h){
+function ofClassify(h,pre){
   const t=ofAllTx().find(x=>x.h===h);if(!t)return;const k=ym(t.date);const out=t.v<0;const refund=isRefund(t);const gen=isGeneric(t.name)||refund;const left=ofPending().length;
   const bills=out?[...billsOfMonth(k),...billsOfMonth(prevK(k))]:[];const recs=out?[]:receitasOfMonth(k);
   const match=out?billMatch(t):null;const preB=match&&match.kind==='conta'?match.ls[0]:null;
   const faturas=out?[cartaoAberto(k),cartaoAberto(prevK(k))].filter(c=>c.ls.length):[];const preF=match&&match.kind==='fatura'?match.k:'';
-  const refs=refund?refundCandidates(t):[];
+  const refs=refund?refundCandidates(t):[];const devs=out?[]:devolCandidates(t);
   const preR=refund?null:(rendaMatch(t)||recs.find(l=>eqV(l.valor,t.v)));
   const cat=out?guessCat(t):'Extra';const nice=nomeAmigavel(t);
   const dica=match?`<div class="alert info"><span class="dot"></span><div>Parece o pagamento ${match.kind==='fatura'?'da fatura do cartão':'de “'+esc(match.ls[0].descricao)+'”'} de <b>${money(match.kind==='fatura'?match.v:match.ls[0].valor)}</b>.</div></div>`
@@ -1109,9 +1120,11 @@ function ofClassify(h){
     <label class="choice"><input type="radio" name="tipo" value="conta" ${preB?'checked':''} ${bills.length?'':'disabled'}><span><b>Conta paga</b><small>${bills.length?'uma conta fixa ou fatura deste mês ou do anterior':'nenhuma conta aberta neste mês'}</small></span></label>
     <label class="choice"><input type="radio" name="tipo" value="fatura" ${preF?'checked':''} ${faturas.length?'':'disabled'}><span><b>Pagamento da fatura do cartão</b><small>${faturas.length?'marca as compras do cartão como pagas':'nenhuma compra do cartão em aberto'}</small></span></label>`
     :`${refund?`<label class="choice"><input type="radio" name="tipo" value="estorno" ${refs.length?'checked':''} ${refs.length?'':'disabled'}><span><b>Estorno de um gasto</b><small>${refs.length?'o gasto deixa de contar':'nenhum gasto de mesmo valor nos últimos 45 dias'}</small></span></label>`:''}
-    <label class="choice"><input type="radio" name="tipo" value="renda" ${refund?'':'checked'}><span><b>Renda</b><small>salário, extra, Pix que recebi</small></span></label>`}
+    <label class="choice"><input type="radio" name="tipo" value="devol" ${pre==='devol'&&devs.length?'checked':''} ${devs.length?'':'disabled'}><span><b>Me devolveram parte de um gasto</b><small>${devs.length?'amigo pagando a parte dele: abate do gasto, não é renda':'nenhum gasto nos últimos 60 dias'}</small></span></label>
+    <label class="choice"><input type="radio" name="tipo" value="renda" ${refund||(pre==='devol'&&devs.length)?'':'checked'}><span><b>Renda</b><small>salário, extra, Pix que recebi</small></span></label>`}
     <label class="choice"><input type="radio" name="tipo" value="ign" ${refund&&!refs.length?'checked':''}><span><b>Ignorar</b><small>transferência entre minhas contas</small></span></label></div></div>
    ${refund?`<div class="field" data-show-tipo="estorno"><label for="oc-est">Qual gasto foi estornado?</label><select id="oc-est" name="est">${refs.map(l=>`<option value="${l.id}">${esc(l.descricao)} · ${money(l.valor)} · ${fmtDate(l.data)}</option>`).join('')}</select></div>`:''}
+   ${devs.length?`<div class="field" data-show-tipo="devol"><label for="oc-dev">De qual gasto?</label><select id="oc-dev" name="dev">${devs.map(l=>`<option value="${l.id}">${esc(l.descricao)} · ${l.devolucoes?'falta '+money(l.valor)+' de '+money(l.valorTotal):money(l.valor)} · ${fmtDate(l.data)}</option>`).join('')}</select><span class="meta" style="font-size:12px">Só conta como gasto o que ficou para você. Se o gasto ainda está na fila do banco, classifique ele primeiro.</span></div>`:''}
    ${faturas.length?`<div class="field" data-show-tipo="fatura"><label for="oc-fat">Qual fatura?</label><select id="oc-fat" name="fat">${faturas.map(c=>`<option value="${c.k}" ${c.k===preF?'selected':''}>${monthLabel(c.k)} · ${c.ls.length} compra${c.ls.length>1?'s':''} · ${money(c.v)}</option>`).join('')}</select></div>`:''}
    <div class="fgrid" data-show-tipo="gasto renda"><div class="field full"><label for="oc-desc">Descrição</label><input id="oc-desc" name="desc" value="${esc(nice)}"></div>
     <div class="field"><label for="oc-cat">Categoria</label><select id="oc-cat" name="cat">${(out?catsDesp():catsRec()).map(c=>`<option ${c===cat?'selected':''}>${esc(c)}</option>`).join('')}</select></div>
@@ -1125,6 +1138,7 @@ function ofClassify(h){
     const tipo=fd.get('tipo');const desc=String(fd.get('desc')||'').trim()||t.name;const c=fd.get('cat');const nat=fd.get('nat')||'extra';
     const d=ofMonth(k);const writes=[];
     if(tipo==='ign'){d.seen[t.h]='ign';}
+    else if(tipo==='devol'){const l=byId('lancamentos',fd.get('dev'));if(!l)return formErr(f,'Escolha o gasto.');if(Math.abs(t.v)>l.valor+0.005)return formErr(f,`Esse Pix (${money(Math.abs(t.v))}) é maior do que falta desse gasto (${money(l.valor)}). Escolha outro gasto ou marque como Renda.`);writes.push(devolWrite(l,t));d.seen[t.h]='d:'+l.id;}
     else if(tipo==='estorno'){const l=byId('lancamentos',fd.get('est'));if(!l)return formErr(f,'Escolha o gasto que foi estornado.');writes.push(estornoWrite(l,t));d.seen[t.h]='e:'+l.id;}
     else if(tipo==='fatura'){const c=cartaoAberto(fd.get('fat'));if(!c.ls.length)return formErr(f,'Não há compras do cartão em aberto nesse mês.');c.ls.forEach(l=>writes.push(linkWrite(l,t)));d.seen[t.h]='l:'+c.ls[0].id;}
     else if(tipo==='conta'){const b=byId('lancamentos',fd.get('bill'));if(!b)return formErr(f,'Escolha a conta.');writes.push(linkWrite(b,t));d.seen[t.h]='l:'+b.id;}
@@ -1750,11 +1764,11 @@ function finReview(){
   if(!ofOn())return '';const p=ofPending();
   if(!p.length)return `<section class="card c7 rvbox ok"><div class="card-h"><h2>Revisar do banco</h2><span class="pill p-good">em dia ✓</span></div><div class="meta">Tudo que veio do banco já está no lugar certo.</div></section>`;
   const items=p.slice(0,3).map(t=>{const out=t.v<0;const nice=nomeAmigavel(t);const qok=quickOk(t);const cats=qok?quickCats(t):[];
-    const why=!out?(isRefund(t)?'parece um estorno':'entrada'):billMatch(t)?'parece uma conta ou fatura':manualCandidates(t).length?'talvez você já tenha anotado':'sugestão: '+esc(cats[0]);
+    const why=!out?(isRefund(t)?'parece um estorno':'entrou: é renda ou alguém te devolvendo?'):billMatch(t)?'parece uma conta ou fatura':manualCandidates(t).length?'talvez você já tenha anotado':'sugestão: '+esc(cats[0]);
     return `<div class="rvitem"><div class="row between rvtop"><b class="rvname">${esc(nice)}</b><b class="num ${out?'':'pos'}">${out?'− ':'+ '}${money(Math.abs(t.v))}</b></div>
       <span class="meta">${relDay(t.date)}${t.time?', '+esc(t.time):''} · ${why}</span>
       <div class="qchips">${qok?cats.map((c,i)=>`<button class="qchip ${i===0?'sug':''}" data-act="of-quick" data-h="${t.h}" data-c="${esc(c)}">${i===0?'✓ ':''}${esc(c)}</button>`).join(''):''}
-        <button class="qchip ${qok?'':'sug'}" data-act="of-classify" data-h="${t.h}">${qok?'Outra…':'Revisar'}</button>
+        ${!out&&!isRefund(t)?`<button class="qchip sug" data-act="of-classify" data-pre="devol" data-h="${t.h}">Me devolveram</button>`:''}<button class="qchip ${qok||!out?'':'sug'}" data-act="of-classify" data-h="${t.h}">${qok?'Outra…':!out&&!isRefund(t)?'Renda ou outro':'Revisar'}</button>
         <button class="qchip mute" data-act="of-quick" data-h="${t.h}" data-c="__ign">Ignorar</button></div></div>`;}).join('');
   return `<section class="card c7 rvbox"><div class="card-h"><h2>Revisar do banco</h2><span class="rvcount">${p.length}</span></div>
     <div class="meta">Toque na categoria para aprovar. O app lembra da próxima vez.</div>${items}
@@ -1765,7 +1779,7 @@ function finResumo(){
   const LP=S.lancamentos.filter(l=>ym(l.data)===k);const r=calc(LP);const falta=r.pend+r.venc;
   const CD=catsDesp();const cfgF=cfg('financeiro');const limites=cfgF.limites||{};const orc=+cfgF.orcamento||0;
   const cm={};LP.filter(l=>l.tipo==='despesa'&&vale(l)).forEach(l=>{const c=l.categoria||'Outros';cm[c]=(cm[c]||0)+l.valor;});
-  const catArr=Object.entries(cm).sort((a,b)=>b[1]-a[1]);const maxC=Math.max(1,...catArr.map(x=>x[1]));const totC=sum(catArr,x=>x[1])||1;
+  const catArr=Object.entries(cm).filter(x=>x[1]>0.005).sort((a,b)=>b[1]-a[1]);const maxC=Math.max(1,...catArr.map(x=>x[1]));const totC=sum(catArr,x=>x[1])||1;
   const D=LP.filter(l=>l.tipo==='despesa'&&vale(l));
   const st=pay5State(k,t);const pagosFx=st.arr.length-st.falta.length;
   const prox=D.filter(l=>!l.pago).sort((a,b)=>a.data.localeCompare(b.data));
@@ -1825,7 +1839,7 @@ function finLanc(){
     ${L.length?`<div class="tablewrap"><table class="ltab"><thead><tr><th>Data</th><th>Descrição</th><th>Categoria</th><th class="r">Valor</th><th>Status</th><th></th></tr></thead><tbody>
     ${L.map(l=>{const [pc,pl]=lStatusPill(l);const ex=l.forma==='parcelada'?` <span class="meta">${l.parcela}/${l.totalParcelas}</span>`:'';const vg=l.viagemId&&byId('viagens',l.viagemId);const nat=l.tipo==='receita'?'':natOf(l)==='fixo'?'<span class="pill p-info">Fixo</span>':'';
      return `<tr><td class="num meta" data-l="Data">${fmtDate(l.data)}</td><td class="t" data-l="Descrição"><b style="font-weight:600">${esc(l.descricao)}</b>${ex} ${nat}${vg?` <span class="pill p-info">${esc(vg.destino)}</span>`:''}</td><td data-l="Categoria"><i class="catdot" style="background:${catColor(l.categoria,l.tipo==='receita'?catsRec():CD)}"></i>${esc(l.categoria||'')}${l.hora?' · '+esc(l.hora):''}</td>
-      <td class="r num ${l.tipo==='receita'?'pos':''}" data-l="Valor">${l.tipo==='receita'?'+':'−'} ${money(l.valor)}</td><td data-l="Status"><button class="pill ${pc}" data-act="l-pago" data-id="${l.id}" title="Clique para alternar">${pl}</button></td><td class="r"><button class="linkbtn" data-act="edit-lanc" data-id="${l.id}">Editar</button></td></tr>`;}).join('')}
+      <td class="r num ${l.tipo==='receita'?'pos':''}" data-l="Valor">${l.tipo==='receita'?'+':'−'} ${money(l.valor)}${l.devolucoes&&l.devolucoes.length?`<div class="meta" style="font-size:12px;font-weight:400">de ${money(l.valorTotal)} · ${money(devolSoma(l))} devolvido</div>`:''}</td><td data-l="Status"><button class="pill ${pc}" data-act="l-pago" data-id="${l.id}" title="Clique para alternar">${pl}</button></td><td class="r"><button class="linkbtn" data-act="edit-lanc" data-id="${l.id}">Editar</button></td></tr>`;}).join('')}
     </tbody></table></div>`:emptyBox(S.lancamentos.length?'Nada encontrado com esses filtros.':'Nenhum lançamento ainda.',S.lancamentos.length?'':'Adicionar o primeiro','data-act="new-lanc"')}
    </section>`;
 }
@@ -1866,7 +1880,7 @@ function formLanc(edit,defs={}){
    <div class="fgrid">
     <div class="field full"><label for="f-desc">Descrição</label><input id="f-desc" name="descricao" value="${esc(l.descricao||'')}" placeholder="Ex.: Mercado, Salário, Notebook"></div>
     ${isNew?`<div class="field full"><label for="f-forma">Como é esse lançamento?</label><select id="f-forma" name="forma"><option value="unica">Única</option><option value="recorrente">Fixa / recorrente</option><option value="parcelada" ${l.tipo==='receita'?'hidden':''}>Compra parcelada</option></select></div>`:''}
-    <div class="field" data-show="valor"><label for="f-valor" id="lbl-valor">Valor</label><input id="f-valor" name="valor" inputmode="decimal" value="${moneyIn(l.valor)}" placeholder="0,00"></div>
+    <div class="field" data-show="valor"><label for="f-valor" id="lbl-valor">${l.devolucoes&&l.devolucoes.length?'Valor total pago':'Valor'}</label><input id="f-valor" name="valor" inputmode="decimal" value="${moneyIn(l.devolucoes&&l.devolucoes.length?l.valorTotal:l.valor)}" placeholder="0,00">${l.devolucoes&&l.devolucoes.length?`<span class="meta" style="font-size:12px">Devolveram ${money(devolSoma(l))} (${l.devolucoes.map(x=>esc(x.de)+' '+money(x.v)).join(', ')}). Sua parte: ${money(l.valor)}.</span>`:''}</div>
     <div class="field"><label for="f-data" id="lbl-data">${l.tipo==='receita'?'Data de recebimento':'Vencimento'}</label><input id="f-data" type="date" name="data" value="${l.data}"></div>
     <div class="field"><label for="f-cat">Categoria</label><select id="f-cat" name="categoria">${catOpts(l.tipo==='receita'?catsRec():catsDesp())}</select></div>
     <div class="field" id="f-para-wrap"><label for="f-para">Pagar para (opcional)</label><input id="f-para" name="para" value="${esc(edit?paraOf(l):(l.para||''))}" placeholder="Ex.: Geovani, Daniela"></div>
@@ -1892,7 +1906,7 @@ function formLanc(edit,defs={}){
     if(!anoOk(data))return formErr(f,`Confira a data: o ano ficou ${String(data).slice(0,4)}. Digite o ano com 4 números, por exemplo 10/12/2026.`);
     const now=new Date().toISOString();
     if(edit){
-      const base0=strip(edit);delete base0.natureza;delete base0.para;await save('lancamentos',edit.id,{...base0,tipo,descricao,valor,data,categoria,pago,obs,viagemId,...nat});
+      const base0=strip(edit);delete base0.natureza;delete base0.para;const dvS=edit.devolucoes&&edit.devolucoes.length?devolSoma(edit):0;if(dvS&&valor<dvS-0.005)return formErr(f,`Já devolveram ${money(dvS)} desse gasto. O total pago não pode ser menor que isso.`);const dvF=dvS?{valorTotal:valor}:{};if(dvS)valor=Math.max(0,r2(valor-dvS));await save('lancamentos',edit.id,{...base0,...dvF,tipo,descricao,valor,data,categoria,pago,obs,viagemId,...nat});
       if((grouped||sameFix.length)&&fd.get('escopo')==='futuros'){const alvo=grouped?S.lancamentos.filter(x=>x.grupo===edit.grupo&&x.data>edit.data&&x.id!==edit.id):sameFix;for(const x of alvo){const b=strip(x);delete b.natureza;delete b.para;await save('lancamentos',x.id,{...b,descricao,valor,categoria,...(grouped?{obs}:{}),viagemId,...nat});}toast(`Esta e mais ${alvo.length} conta${alvo.length!==1?'s':''} atualizada${alvo.length!==1?'s':''}`);}
       else toast('Lançamento atualizado');return;
     }
@@ -2683,7 +2697,7 @@ document.addEventListener('click',async e=>{
     case 'of-sync':await ofSync(true);if(document.querySelector('#sheet .panel'))ofSheet();break;
     case 'of-queue':ofQueue();break;
     case 'of-quick':await ofQuick(el.dataset.h,el.dataset.c);break;
-    case 'of-classify':ofQueueMode=false;ofClassify(el.dataset.h);break;
+    case 'of-classify':ofQueueMode=false;ofClassify(el.dataset.h,el.dataset.pre);break;
     case 'of-skip':{const p=ofPending();const i=p.findIndex(x=>x.h===el.dataset.h);const nx=p[i+1];if(nx)ofClassify(nx.h);else{closeSheet();ofQueueMode=false;}break;}
     case 'of-hist':closeSheet();ofHistorico();break;
     case 'of-bf':ofBackfillSheet();break;

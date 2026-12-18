@@ -1,7 +1,7 @@
 // Service worker do Life OS.
 // Sempre busca a versão nova na rede (cache: 'no-cache'), e só usa a cópia guardada quando está sem internet.
 // Assim o iPhone não fica preso numa versão velha. Troque o número a cada versão (igual ao APP_VERSION do index.html).
-const VERSAO = 'lifeos-v4';
+const VERSAO = 'lifeos-v5';
 const ARQUIVOS = ['./', './index.html', './config.js', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
