@@ -538,6 +538,113 @@ input,textarea,select,[contenteditable]{-webkit-user-select:text;user-select:tex
   .mtop .syncpill{font-size:10.5px}
   body.auth .tabbar{display:none}
 }
+/* ===== Repaginação, etapa 1 (versão 8): base visual e responsiva =====
+   Mantém o rosa e o lilás, com menos degradê e menos caixas. Uma cor de ação (azul), cores de status só para status.
+   Fica no fim de propósito: sobrepõe as regras antigas sem mexer na lógica das telas. */
+:root{
+  --bg:#f7f8fc; --surface:#ffffff; --side:#ffffff; --side-hover:#f2f4f9; --surface-2:#f4f5fa; --line:#e8eaf2;
+  --fg:#262b45; --muted:#5f6684; --soft:#9aa0b8;
+  --accent:#4f7fc4; --accent-strong:#3f6aa8; --accent-soft:#eaf1fb;
+  --pink:#d9729b; --pink-strong:#b4507c; --pink-soft:#fcedf3; --lilac:#9581d4; --lilac-soft:#f1edfb;
+  --good:#2f8a68; --good-soft:#e8f5ef; --warn:#a8701a; --warn-soft:#fbf3e4; --bad:#c24d6a; --bad-soft:#fbebef;
+  --shadow:0 1px 2px rgba(30,40,80,.04);
+  --r:16px;
+}
+body{background:var(--bg);background-image:none;font-size:15px}
+.blob{display:none}
+.kpi,.kpi:nth-child(n){background:var(--surface-2)}
+.fx-fixo,.fx-extra{background:var(--surface-2)}
+.side{background:var(--surface);border-right:1px solid var(--line)}
+.navsec{text-transform:none;letter-spacing:0;font-size:12px;color:var(--soft)}
+.side a.nav{border-radius:12px;font-weight:700}
+.side a.nav[aria-current="page"]{background:var(--pink-soft);color:var(--pink-strong);box-shadow:none}
+.side a.nav[aria-current="page"]::after{display:none}
+.logo,.phicon{background:linear-gradient(135deg,#9581d4,#d9729b)}
+/* textos */
+h1{font-size:28px}
+h2{font-size:16px}
+h3{font-size:15px}
+.label{text-transform:none;letter-spacing:0;font-size:12.5px;font-weight:600}
+th{text-transform:none;letter-spacing:0;font-size:12.5px}
+.meta{font-size:13px}
+.big{font-weight:800;font-family:var(--f-body)}
+/* cabeçalho da página: uma linha simples, sem cartão */
+.pagehead{background:none;box-shadow:none;border-radius:0;padding:0;margin-bottom:20px;align-items:center}
+.pagehead::after{display:none}
+.pagehead .phicon{display:none}
+.pagehead .acts .btn:not(.primary){background:var(--surface);border-color:var(--line)}
+.hero{background:var(--surface);border:1px solid var(--line);box-shadow:none;border-radius:var(--r)}
+/* cartões: um estilo só */
+.card{border:1px solid var(--line);box-shadow:none;border-radius:var(--r);padding:18px}
+a.card:hover{box-shadow:0 4px 16px rgba(30,40,80,.06);border-color:#d6dbe9}
+.card .card{border:0;padding:0}
+.stat,.fk,.fmini{background:var(--surface-2)}
+.stat.tint-good,.fk.t-good,.fmini.t-good{background:var(--good-soft)}
+.stat.tint-bad{background:var(--bad-soft)}
+.stat.tint-warn,.fk.t-warn,.fmini.t-warn{background:var(--warn-soft)}
+.stat.tint-acc,.fk.t-acc{background:var(--accent-soft)}
+.stat.tint-pink,.fk.t-pink,.fmini.t-pink{background:var(--pink-soft)}
+.empty{background:none;border:1px dashed var(--line);padding:10px 14px;border-radius:12px}
+/* botões: principal, secundário, discreto */
+.btn{border-radius:12px;min-height:40px;padding:8px 16px;font-size:14px}
+.btn.primary{background:var(--accent);box-shadow:none;border-color:var(--accent)}
+.btn.primary:hover{background:var(--accent-strong);filter:none}
+.btn.sm{min-height:34px;padding:5px 12px;font-size:13px;border-radius:10px}
+.linkbtn,a.lk{font-weight:700;font-size:14px}
+.seg{border-radius:12px;padding:4px;background:#eef0f6}
+.seg button{border-radius:9px;padding:7px 14px;font-size:13.5px}
+.seg button[aria-pressed="true"]{color:var(--fg);box-shadow:0 1px 3px rgba(30,40,80,.08)}
+.bar>i{background:var(--pink)}
+.chk{border-radius:50%;border-color:#c9cddd}
+.chk:checked{background:var(--good);border-color:var(--good)}
+.pill{font-size:12px;font-weight:700}
+/* formulários */
+.field input:not([type=checkbox]),.field select,.field textarea{background:var(--surface);border-radius:12px;padding:11px 12px;font-size:15px}
+.field>label,.field>.flabel{font-size:13px}
+.sheet form,.sheet .panel{border-radius:22px 22px 0 0}
+.sheet form>.actions,.sheet .panel>.actions{position:sticky;bottom:calc(-22px - env(safe-area-inset-bottom,0px));background:var(--surface);margin:0 -20px calc(-22px - env(safe-area-inset-bottom,0px));padding:12px 20px calc(12px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line);z-index:2}
+.choice{background:var(--surface);border:1.5px solid var(--line)}
+/* celular e tablet */
+@media (max-width:860px){
+  main{padding-top:16px}
+  .mtop{background:rgba(247,248,252,.94);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+  .mtop #addbtn{display:none}
+  /* o nome da página já está na barra do topo: aqui ficam só os botões */
+  .pagehead .ph{display:none}
+  .pagehead{margin-bottom:14px}
+  .pagehead .acts{width:100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  .pagehead .acts::-webkit-scrollbar{display:none}
+  .pagehead .acts .btn{flex:none}
+  .pagehead .acts .btn.primary{order:-1}
+  .grid{gap:14px}
+  .card{padding:16px;gap:12px}
+  .btn{min-height:44px}
+  .btn.sm{min-height:38px}
+  .linkbtn{padding:6px 0}
+  .icon-x{min-width:36px;min-height:36px}
+  /* indicadores lado a lado, compactos */
+  .stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .stat{padding:10px 12px}
+  .stat .big{font-size:17px}
+  .fkpis{gap:8px}
+  .fk{padding:10px 12px}
+  .fk b{font-size:18px}
+  /* abas: rolam de lado, com indicação de que há mais */
+  .tabsbar{margin-left:-16px;margin-right:-16px;padding:0 16px;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent)}
+  .tabsbar::-webkit-scrollbar{display:none}
+  .tabsbar .seg{flex-wrap:nowrap}
+  .tabsbar .seg button{white-space:nowrap}
+  h1{font-size:24px}
+  /* barra de baixo com o + no meio */
+  .tabbar a,.tabbar button{font-size:11px}
+  .tabbar .fabbtn{color:#fff}
+  .tabbar .fabbtn span.fab{width:50px;height:50px;border-radius:16px;background:var(--accent);display:grid;place-items:center;margin-top:-20px;box-shadow:0 6px 16px rgba(79,127,196,.35)}
+  .tabbar .fabbtn svg{width:24px;height:24px}
+  .tabbar .fabbtn span.lb{color:var(--muted)}
+}
+@media (min-width:861px) and (max-width:1100px){
+  main{padding-left:24px;padding-right:24px}
+}
 </style>
 </head>
 <body>
@@ -645,7 +752,7 @@ function pct(a,b){return b>0?Math.max(0,Math.min(100,Math.round(a/b*100))):0;}
 
 // ================= armazenamento (Firebase: login Google + Firestore com cache offline) =================
 // Caminho dos dados: users/{uid}/{coleção}/{id}
-const APP_VERSION=7;
+const APP_VERSION=8;
 let fbAuth=null,fdb=null,user=null,unsubs=[],loginErr='';
 const sync={server:{},pending:{},online:navigator.onLine};
 function CFG(){return window.LIFEOS_CONFIG||{};}
@@ -1473,7 +1580,7 @@ function renderChrome(){
   const [sc,sl]=syncStatus();const pill=`<span class="syncpill ${sc}" title="${sl}">${sl}</span>`;
   const a=document.getElementById('syncA'),b=document.getElementById('syncB');if(a)a.innerHTML=pill;if(b)b.innerHTML=pill;
   const r=route();const cur=r.startsWith('projeto-')?'projetos':r.startsWith('plano-')?'vida':r;
-  const tb=document.getElementById('tabbar');if(tb)tb.innerHTML=[['inicio','Início','home'],['rotina','Rotina','check'],['financeiro','Finanças','wallet'],['estudos','Estudos','book']].map(([k,l,i])=>`<a href="#${k}" ${cur===k?'aria-current="page"':''}>${icon(i,2)}<span>${l}</span></a>`).join('')+`<button data-act="menu-open">${icon('menu',2)}<span>Mais</span></button>`;
+  const tb=document.getElementById('tabbar');if(tb)tb.innerHTML=[['inicio','Início','home'],['financeiro','Dinheiro','wallet'],null,['rotina','Rotina','check']].map(x=>x?`<a href="#${x[0]}" ${cur===x[0]?'aria-current="page"':''}>${icon(x[2],2)}<span>${x[1]}</span></a>`:`<button class="fabbtn" data-act="quick-add" aria-label="Adicionar"><span class="fab">${icon('plus',2.4)}</span></button>`).join('')+`<button data-act="menu-open">${icon('menu',2)}<span>Mais</span></button>`;
 }
 function render(){
   pendingRender=false;avisoAgendar();
