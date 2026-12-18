@@ -645,7 +645,7 @@ function pct(a,b){return b>0?Math.max(0,Math.min(100,Math.round(a/b*100))):0;}
 
 // ================= armazenamento (Firebase: login Google + Firestore com cache offline) =================
 // Caminho dos dados: users/{uid}/{coleção}/{id}
-const APP_VERSION=6;
+const APP_VERSION=7;
 let fbAuth=null,fdb=null,user=null,unsubs=[],loginErr='';
 const sync={server:{},pending:{},online:navigator.onLine};
 function CFG(){return window.LIFEOS_CONFIG||{};}
@@ -893,7 +893,7 @@ function newLancFromTx(t,{cat,nat,desc,tipo}){
   return [id,{tipo:tipo||(t.v<0?'despesa':'receita'),descricao:desc||nomeAmigavel(t)||t.name||t.hist,valor:Math.abs(t.v),data:t.date,...(t.time?{hora:t.time}:{}),categoria:cat||(t.v<0?guessCat(t):'Extra'),pago:true,obs:t.hist,viagemId:'',...(t.v<0?{natureza:nat||'extra',para:''}:{}),forma:'unica',bk:t.h,origem:'banco',criadoEm:new Date().toISOString()}];
 }
 // a hora do banco fica no lugar da hora anotada à mão
-function linkWrite(l,t){return ['lancamentos',l.id,{...strip(l),bk:t.h,pago:true,bkData:t.date,...(t.time?{hora:t.time}:{})}];}
+function linkWrite(l,t){return ['lancamentos',l.id,{...strip(l),...(l.bk||l.pagoAntes!=null?{}:{pagoAntes:l.pago?1:0}),bk:t.h,pago:true,bkData:t.date,...(t.time?{hora:t.time}:{})}];}
 // guarda no mês só o que interessa da transação do banco
 function txRec(t){const o={h:t.h,date:t.date,hist:t.hist,name:t.name,desc:t.desc||'',v:t.v};['time','doc','merchant','raw'].forEach(k=>{if(t[k])o[k]=t[k];});return o;}
 function txExtra(t,ex){const o={};['time','doc','merchant','raw'].forEach(k=>{if(t[k]&&!ex[k])o[k]=t[k];});return o;}
@@ -995,6 +995,49 @@ const OF_FMT=2;
 function ofAutoSync(){const c=ofCfg();if(!ofOn())return;if(c.fmt!==OF_FMT||!c.lastSync||Date.now()-new Date(c.lastSync).getTime()>4*3600e3)ofSync(false);}
 
 // ---------- cópia de segurança antes de mexer nos lançamentos ----------
+async function backupNovo(motivo,extra){
+  if(!fdb||!user)throw new Error('Entre na sua conta primeiro.');
+  let id='backup-'+today();for(let i=2;i<30;i++){const g=await colRef('backups').doc(id).get().catch(()=>null);if(!g||!g.exists)break;id='backup-'+today()+'-'+i;}
+  await colRef('backups').doc(id).set(clean({criadoEm:new Date().toISOString(),motivo,versao:APP_VERSION,lancamentos:S.lancamentos,ofregras:cfg('ofregras'),...(extra||{})}));
+  return id;
+}
+// ---------- refazer as perguntas do banco de um mês ----------
+// Desfaz o que foi decidido para cada lançamento do banco daquele mês e coloca tudo de volta na fila.
+function refazerPlano(k){const d=ofMonth(k);const hs=new Set(d.tx.map(t=>t.h));
+  const apagar=[],soltar=[],desestornar=[],devol=[];
+  S.lancamentos.forEach(l=>{
+    if(l.bk&&hs.has(l.bk)){if(l.origem==='banco')apagar.push(l);else soltar.push(l);}
+    if(l.estornoBk&&hs.has(l.estornoBk))desestornar.push(l);
+    if((l.devolucoes||[]).some(x=>hs.has(x.h)))devol.push(l);});
+  return {d,hs,apagar,soltar,desestornar,devol,n:d.tx.length};}
+function refazerSheet(k){
+  const p=refazerPlano(k);if(!p.n)return toast('Nenhum lançamento do banco em '+monthLabel(k)+'.');
+  openSheet(`<h2>Refazer as perguntas de ${monthLabel(k)}</h2>
+   <p>Os <b>${p.n} lançamentos do banco</b> deste mês voltam para a fila, e o app pergunta de novo o que é cada um.</p>
+   <ul class="meta" style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px">
+    <li>${p.apagar.length} gasto${p.apagar.length!==1?'s':''} e renda${p.apagar.length!==1?'s':''} criados pelo banco saem (voltam quando você responder)</li>
+    <li>${p.soltar.length} conta${p.soltar.length!==1?'s':''} ou renda${p.soltar.length!==1?'s':''} que você já tinha anotado e o banco confirmou ficam sem a confirmação (e em aberto) até você responder</li>
+    ${p.desestornar.length?`<li>${p.desestornar.length} estorno${p.desestornar.length!==1?'s':''} desfeito${p.desestornar.length!==1?'s':''}</li>`:''}
+    ${p.devol.length?`<li>${p.devol.length} devoluç${p.devol.length!==1?'ões':'ão'} de amigos desfeita${p.devol.length!==1?'s':''}</li>`:''}
+    <li>O que você anotou à mão continua igual. As regras de "lembrar" também.</li></ul>
+   <p class="meta">Antes, salvo uma cópia de segurança de tudo (backup-${today()}). Se algo der errado, dá para voltar.</p>
+   <div class="actions"><button type="button" class="btn" data-act="close">Cancelar</button><button type="submit" class="btn primary">Salvar cópia e refazer</button></div>`,
+  async(fd,f)=>{
+    let bid;try{bid=await backupNovo('refazer perguntas de '+k,{ofmes:{[k]:ofMonth(k)}});}catch(e){return formErr(f,'Não consegui salvar a cópia de segurança, então não mudei nada. '+(e.message||''));}
+    const q=refazerPlano(k);const writes=[];
+    const del=new Set(q.apagar.map(l=>l.id));const M=new Map();const get=l=>{if(!M.has(l.id))M.set(l.id,strip(l));return M.get(l.id);};
+    q.soltar.forEach(l=>{const o=get(l);delete o.bk;delete o.bkData;o.pago=o.pagoAntes!=null?!!o.pagoAntes:false;delete o.pagoAntes;});
+    q.desestornar.forEach(l=>{if(del.has(l.id))return;const o=get(l);delete o.estornoBk;delete o.estornadoEm;});
+    q.devol.forEach(l=>{if(del.has(l.id))return;const o=get(l);const dv=(o.devolucoes||[]).filter(x=>!q.hs.has(x.h));const tot=+o.valorTotal||o.valor;
+      if(dv.length){o.devolucoes=dv;o.valor=Math.max(0,r2(tot-sum(dv,x=>x.v)));}else{o.valor=tot;delete o.devolucoes;delete o.valorTotal;}});
+    M.forEach((o,id)=>writes.push(['lancamentos',id,o]));
+    const d=q.d;d.seen={};writes.push(['ofmes',k,d]);
+    await bulkSave(writes);for(const l of q.apagar)await remove('lancamentos',l.id);
+    toast('Cópia salva ('+bid+'). Vamos de novo, um por um.');
+    ofQueueMode=true;const nx=ofPending().filter(t=>t._k===k)[0];if(nx){setTimeout(()=>ofClassify(nx.h),60);}else closeSheet();
+    return false;
+  });
+}
 async function backupLanc(motivo){
   if(!fdb||!user)throw new Error('Entre na sua conta primeiro.');
   const id='backup-'+today();const ref=colRef('backups').doc(id);
@@ -1795,7 +1838,7 @@ async function ofQuick(h,cat){
 }
 function finReview(){
   if(!ofOn())return '';const p=ofPending();
-  if(!p.length)return `<section class="card c7 rvbox ok"><div class="card-h"><h2>Revisar do banco</h2><span class="pill p-good">em dia ✓</span></div><div class="meta">Tudo que veio do banco já está no lugar certo.</div></section>`;
+  if(!p.length)return `<section class="card c7 rvbox ok"><div class="card-h"><h2>Revisar do banco</h2><span class="pill p-good">em dia ✓</span></div><div class="meta">Tudo que veio do banco já está no lugar certo.</div><button class="linkbtn" style="align-self:flex-start" data-act="of-refazer">Refazer as perguntas deste mês</button></section>`;
   const items=p.slice(0,3).map(t=>{const out=t.v<0;const nice=nomeAmigavel(t);const qok=quickOk(t);const cats=qok?quickCats(t):[];
     const why=!out?(isRefund(t)?'parece um estorno':'entrou: é renda ou alguém te devolvendo?'):billMatch(t)?'parece uma conta ou fatura':manualCandidates(t).length?'talvez você já tenha anotado':'sugestão: '+esc(cats[0]);
     return `<div class="rvitem"><div class="row between rvtop"><b class="rvname">${esc(nice)}</b><b class="num ${out?'':'pos'}">${out?'− ':'+ '}${money(Math.abs(t.v))}</b></div>
@@ -1805,7 +1848,7 @@ function finReview(){
         <button class="qchip mute" data-act="of-quick" data-h="${t.h}" data-c="__ign">Ignorar</button></div></div>`;}).join('');
   return `<section class="card c7 rvbox"><div class="card-h"><h2>Revisar do banco</h2><span class="rvcount">${p.length}</span></div>
     <div class="meta">Toque na categoria para aprovar. O app lembra da próxima vez.</div>${items}
-    ${p.length>3?`<button class="linkbtn" style="align-self:flex-start" data-act="of-queue">Ver os ${p.length} itens →</button>`:''}</section>`;
+    <div class="row" style="gap:16px;flex-wrap:wrap">${p.length>3?`<button class="linkbtn" data-act="of-queue">Ver os ${p.length} itens →</button>`:''}<button class="linkbtn" data-act="of-refazer">Refazer as perguntas deste mês</button></div></section>`;
 }
 function finResumo(){
   const t=today();const f=UI.fin;const k=f.mes;
@@ -2732,6 +2775,7 @@ document.addEventListener('click',async e=>{
     case 'of-queue':ofQueue();break;
     case 'aviso-ativar':await avisoAtivar();break;
     case 'aviso-teste':try{await avisoSync(true);const r=await avisoPost('/push/test');toast(r.ok?'Teste enviado. Deve chegar em instantes.':'O iPhone não aceitou o teste. Toque em Ativar aviso de novo.');}catch(e){toast('Não deu para mandar o teste: '+e.message);}break;
+    case 'of-refazer':refazerSheet(UI.fin.mes||ym(today()));break;
     case 'of-quick':await ofQuick(el.dataset.h,el.dataset.c);break;
     case 'of-classify':ofQueueMode=false;ofClassify(el.dataset.h,el.dataset.pre);break;
     case 'of-skip':{const p=ofPending();const i=p.findIndex(x=>x.h===el.dataset.h);const nx=p[i+1];if(nx)ofClassify(nx.h);else{closeSheet();ofQueueMode=false;}break;}
