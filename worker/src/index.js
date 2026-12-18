@@ -123,7 +123,8 @@ async function pget(env, path, optional = false) {
   if (r.status === 401) apiKeyCache = { key: null, exp: 0 };
   if (!r.ok) {
     if (optional) return null;
-    const e = new Error('Pluggy ' + path.split('?')[0] + ' ' + r.status); e.status = r.status; throw e;
+    let det = ''; try { const b = await r.json(); det = (b && (b.message || b.code)) ? ': ' + String(b.message || b.code).slice(0, 200) : ''; } catch (_) {}
+    const e = new Error('Pluggy ' + path.split('?')[0] + ' ' + r.status + det); e.status = r.status; throw e;
   }
   return r.json();
 }
@@ -167,13 +168,15 @@ async function syncPluggy(env, from) {
 
 async function listTransactions(env, accountId, from) {
   const out = [];
-  let url = `/v2/transactions?accountId=${accountId}&from=${from}&pageSize=500`;
+  // API v2 da Pluggy: filtro de data é dateFrom; a paginação vem em "next" como query string pronta (?accountId=...&after=...)
+  let url = `/v2/transactions?accountId=${encodeURIComponent(accountId)}&dateFrom=${from}`;
   for (let i = 0; i < 20 && url; i++) {
     const res = await pget(env, url);
     out.push(...((res && res.results) || []));
     const next = res && res.next;
     if (!next) break;
-    url = String(next).startsWith('http') || String(next).startsWith('/') ? String(next) : `/v2/transactions?accountId=${accountId}&from=${from}&pageSize=500&cursor=${encodeURIComponent(next)}`;
+    const s = String(next);
+    url = s.startsWith('http') || s.startsWith('/') ? s : s.startsWith('?') ? '/v2/transactions' + s : `/v2/transactions?accountId=${encodeURIComponent(accountId)}&dateFrom=${from}&after=${encodeURIComponent(s)}`;
   }
   return out;
 }
