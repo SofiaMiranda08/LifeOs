@@ -11,4 +11,4 @@ FIREBASE_PROJECT_ID = "life-os-sofia"        # ex.: life-os-sofia
 ALLOWED_EMAIL = "sofiaprojetos20@gmail.com"
 ALLOWED_ORIGIN = "https://sofiamiranda08.github.io"
 PLUGGY_CLIENT_ID = "3d4b995c-0d7c-42f2-a254-e2513225224f"
-PLUGGY_ITEM_ID = "COLE_AQUI_O_ITEM_ID"
+PLUGGY_ITEM_ID = "a4932b9f-e188-438b-8c49-659cefff518b"
